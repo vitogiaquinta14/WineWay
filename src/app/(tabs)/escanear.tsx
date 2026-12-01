@@ -11,9 +11,28 @@ import { api } from '@/services/api';
 import { ErrorAPI } from '@/services/api-core';
 import { useCava } from '@/state/cava-context';
 import { useSesion } from '@/state/sesion-context';
-import { router, useIsFocused } from 'expo-router';
+import { Link, router, useIsFocused } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
+
+type ResultadoEscaneo =
+  | { origen: 'CATALOGO'; vino: VinoAPI }
+  | {
+      origen: 'CAVA';
+      vino: {
+        id: string;
+        nombre: string;
+        bodegaNombre: string | null;
+        cepasTexto: string | null;
+        tipo: string | null;
+        descripcion: string | null;
+      };
+    }
+  | {
+      origen: 'OPEN_FOOD_FACTS' | 'SEPA';
+      vino: { codigoBarras: string; nombre?: string; bodegaNombre?: string; tipo?: string };
+    };
+
 export default function EscanearScreen() {
   //hook de navegacion 
   const focused = useIsFocused();
@@ -37,6 +56,7 @@ export default function EscanearScreen() {
   const [tipo, setTipo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [precio, setPrecio] = useState('');
+  const [fuenteExterna, setFuenteExterna] = useState<{ nombre: string; url: `https://${string}` } | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   const buscar = async (valor: string) => {
@@ -47,16 +67,43 @@ export default function EscanearScreen() {
     setFase('procesando');
     setError(null);
     try {
-      const producto = await api<VinoAPI>(`/vinos/codigo/${encodeURIComponent(valor.trim())}`);
-      //identificarVino convierte el objeto de la API en un objeto VinoIdentificado que contiene solo los campos que se muestran en la app.
-      //setVino guarda el vino identificado en el estado, React vuelve a renderizar EscanearScreen.
-      setVino(identificarVino(producto));
-      setFase('resultado');
+      const resultado = await api<ResultadoEscaneo>(`/vinos/escaneo/${encodeURIComponent(valor.trim())}`);
+      switch (resultado.origen) {
+        case 'CATALOGO':
+          setVino(identificarVino(resultado.vino));
+          setFase('resultado');
+          break;
+        case 'CAVA':
+          setVino({
+            vinoManualId: resultado.vino.id,
+            nombre: resultado.vino.nombre,
+            bodega: resultado.vino.bodegaNombre ?? '',
+            varietal: resultado.vino.cepasTexto ?? '',
+            region: '',
+            tipo: resultado.vino.tipo ?? undefined,
+            descripcion: resultado.vino.descripcion ?? undefined,
+          });
+          setFase('resultado');
+          break;
+        case 'OPEN_FOOD_FACTS':
+        case 'SEPA':
+          setNombre(resultado.vino.nombre ?? '');
+          setBodega(resultado.vino.bodegaNombre ?? '');
+          setTipo(resultado.vino.tipo ?? '');
+          setFuenteExterna(
+            resultado.origen === 'OPEN_FOOD_FACTS'
+              ? { nombre: 'Open Food Facts', url: `https://world.openfoodfacts.org/product/${resultado.vino.codigoBarras}` }
+              : { nombre: 'SEPA', url: 'https://www.argentina.gob.ar/economia/industria-y-comercio/defensadelconsumidor/precios-sepa' },
+          );
+          setFase('manual');
+          break;
+      }
     } catch (e) {
       if (e instanceof ErrorAPI && e.status === 404) {
-        setError(
-          `Código ${valor.trim()} no encontrado en el catálogo. Podés cargar el vino de forma privada.`,
-        );
+        setError(`No encontramos un vino para el código ${valor.trim()}. Podés cargarlo en tu cava.`);
+        setFase('manual');
+      } else if (e instanceof ErrorAPI && e.codigo === 'BUSQUEDA_EXTERNA_NO_DISPONIBLE') {
+        setError(e.message);
         setFase('manual');
       } else {
         setError((e as Error).message);
@@ -81,6 +128,7 @@ export default function EscanearScreen() {
     setTipo('');
     setDescripcion('');
     setPrecio('');
+    setFuenteExterna(null);
   };
   const guardar = async (manual: boolean) => {
     setGuardando(true);
@@ -116,7 +164,7 @@ export default function EscanearScreen() {
       <View style={{ gap: Spacing.lg, paddingVertical: Spacing.lg }}>
         <AppText variant="title">Escanear vino</AppText>
         <AppText variant="caption">
-          Enfocá el código de barras. La búsqueda usa el catálogo de WineWay.
+          Enfocá el código de barras de la botella.
         </AppText>
         {!sesionIniciada && (
           <Button
@@ -178,6 +226,13 @@ export default function EscanearScreen() {
         {fase === 'manual' && (
           <>
             <AppText variant="heading">Vino privado fuera del catálogo</AppText>
+            {fuenteExterna && (
+              <AppText variant="caption">
+                Revisá los datos de{' '}
+                <Link href={fuenteExterna.url}>{fuenteExterna.nombre}</Link>{' '}
+                y completá lo que falte.
+              </AppText>
+            )}
             <TextField label="Nombre (obligatorio)" value={nombre} onChangeText={setNombre} />
             <TextField label="Bodega (opcional)" value={bodega} onChangeText={setBodega} />
             <TextField label="Cepas (opcional)" value={cepas} onChangeText={setCepas} />
