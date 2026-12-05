@@ -11,20 +11,12 @@ import type { Bodega } from '@/data/bodegas';
 type BodegaHeroProps = {
   bodega: Bodega;
   favorita: boolean;
-  /** Mientras la API guarda el cambio, el botón queda deshabilitado. */
-  guardandoFavorita?: boolean;
   onBack: () => void;
   onToggleFavorita: () => void;
 };
 
 /** Portada del detalle: foto, botones de volver y favorito, nombre y ubicación. */
-export function BodegaHero({
-  bodega,
-  favorita,
-  guardandoFavorita = false,
-  onBack,
-  onToggleFavorita,
-}: BodegaHeroProps) {
+export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: BodegaHeroProps) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -45,7 +37,6 @@ export function BodegaHero({
           variant="overlay"
           color={favorita ? 'terracota' : 'textOnPrimary'}
           accessibilityLabel={favorita ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-          disabled={guardandoFavorita}
           onPress={onToggleFavorita}
         />
       </View>

@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useRecurso } from '@/state/use-recurso';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -24,7 +24,6 @@ import { StarRating } from '@/components/ui/star-rating';
 import { AgregarARutaSheet } from '@/components/ruta/agregar-a-ruta-sheet';
 import { useRuta } from '@/state/ruta-context';
 import { confirmar } from '@/utils/confirmar';
-import { unaALaVez } from '@/utils/una-a-la-vez';
 
 function volver() {
   if (router.canGoBack()) {
@@ -75,11 +74,10 @@ function DetalleBodega({ id }: { id: string }) {
   });
   const bodega = datos.detalle;
   const { resenas } = datos;
-  // Actualización optimista: el corazón cambia apenas se toca, sin esperar a la API.
-  // null = todavía no se tocó, se muestra lo que vino del servidor.
-  const [favoritaOptimista, setFavoritaOptimista] = useState<boolean | null>(null);
-  const favorita = favoritaOptimista ?? datos.favorita;
-  const [guardandoFavorita, setGuardandoFavorita] = useState(false);
+  // Actualización optimista: el corazón muestra lo que se tocó sin esperar a la API.
+  // null = todavía no se tocó, se muestra lo que dijo el servidor.
+  const [favoritaLocal, setFavoritaLocal] = useState<boolean | null>(null);
+  const favorita = favoritaLocal ?? datos.favorita;
   const propia = resenas.find((r) => r.usuario.username === usuario?.username);
   const [valoracionEditada, setValoracion] = useState<number | null>(null);
   const [comentarioEditado, setComentario] = useState<string | null>(null);
@@ -102,26 +100,24 @@ function DetalleBodega({ id }: { id: string }) {
       setEnviando(false);
     }
   };
-  // Se crea una sola vez (inicializador de useState) para que el bloqueo de unaALaVez
-  // sobreviva entre renders. Recibe el valor nuevo como argumento para no leer un estado viejo.
-  const [alternarFavorita] = useState(() =>
-    unaALaVez(async (nueva: boolean) => {
-      setFavoritaOptimista(nueva);
-      setGuardandoFavorita(true);
-      setError(null);
-      try {
-        // PUT y DELETE son idempotentes en la API: repetirlos no duplica el favorito.
-        await api(`/favoritos/${id}`, { method: nueva ? 'PUT' : 'DELETE' });
-      } catch (e) {
-        setFavoritaOptimista(!nueva); // la API no lo guardó: se vuelve al estado anterior
-        setError(
-          `No se pudo ${nueva ? 'guardar' : 'quitar'} el favorito. ${(e as Error).message}`,
-        );
-      } finally {
-        setGuardandoFavorita(false);
-      }
-    }),
-  );
+  // Bloqueo contra el doble toque: mientras el PUT/DELETE está en curso, los demás toques se
+  // ignoran. Es un ref y no un estado porque cambia en el acto; un estado recién se actualiza
+  // en el próximo render, y dos toques rápidos llegan antes.
+  const guardandoFavorita = useRef(false);
+  const alternarFavorita = async () => {
+    if (guardandoFavorita.current) return;
+    guardandoFavorita.current = true;
+    const nueva = !favorita;
+    setFavoritaLocal(nueva); // optimista: el corazón cambia ya
+    setError(null);
+    try {
+      await api(`/favoritos/${id}`, { method: nueva ? 'PUT' : 'DELETE' });
+    } catch (e) {
+      setFavoritaLocal(!nueva); // la API no lo guardó: vuelve a como estaba
+      setError((e as Error).message);
+    }
+    guardandoFavorita.current = false;
+  };
 
   if (!bodega) {
     return (
@@ -143,10 +139,9 @@ function DetalleBodega({ id }: { id: string }) {
       <BodegaHero
         bodega={bodega}
         favorita={favorita}
-        guardandoFavorita={guardandoFavorita}
         onBack={volver}
         onToggleFavorita={() =>
-          sesionIniciada ? void alternarFavorita(!favorita) : router.push('/login')
+          sesionIniciada ? void alternarFavorita() : router.push('/login')
         }
       />
 

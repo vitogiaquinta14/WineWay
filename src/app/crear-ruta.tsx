@@ -1,23 +1,23 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { Screen } from '@/components/ui/screen';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
-import { TextField } from '@/components/ui/text-field';
-import { SearchField } from '@/components/ui/search-field';
 import { Chip } from '@/components/ui/chip';
+import { DateRangeField } from '@/components/ui/date-range-field';
+import { IconButton } from '@/components/ui/icon-button';
+import { Screen } from '@/components/ui/screen';
+import { SearchField } from '@/components/ui/search-field';
+import { TextField } from '@/components/ui/text-field';
+import { TimeField } from '@/components/ui/time-field';
+import { Colors, Radius, Spacing } from '@/constants/theme';
+import type { Bodega } from '@/data/bodegas';
+import { api } from '@/services/api';
 import { useRuta } from '@/state/ruta-context';
 import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
 import { useRecurso } from '@/state/use-recurso';
-import { api } from '@/services/api';
-import type { Bodega } from '@/data/bodegas';
-import { DateRangeField } from '@/components/ui/date-range-field';
-import { TimeField } from '@/components/ui/time-field';
+import { ajustarFin, diasEntre, limiteRuta, sumarDias, validarFormularioRuta } from '@/utils/formulario-ruta';
 import { hoyMendoza } from '@/utils/validar-cuenta';
-import { sumarDias, diasEntre, limiteRuta, validarFormularioRuta, ajustarFin } from '@/utils/formulario-ruta';
-import { Colors, Radius, Spacing } from '@/constants/theme';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 const horaValida = (hora: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(hora);
 const minutos = (hora: string) => {
@@ -32,16 +32,25 @@ export default function CrearRutaScreen() {
   const existente = rutas.find((r) => r.id === params.id);
   const [busqueda, setBusqueda] = useState('');
   // El buscador consulta la API (filtrada y paginada) en vez de recorrer el catálogo entero.
+  // Trae de a 10 coincidencias; si hay más, «Ver más» pide la página siguiente.
   const {
     bodegas: resultadosBusqueda,
+    total: totalBusqueda,
     cargando: buscando,
+    cargandoMas: buscandoMas,
     error: errorBusqueda,
+    errorMas: errorMasBusqueda,
+    hayMas: hayMasBusqueda,
+    cargarMas: verMasBusqueda,
+    reintentarMas: reintentarMasBusqueda,
     recargar: reintentarBusqueda,
   } = useBodegasPaginadas({ busqueda }, { limite: 10, activo: Boolean(busqueda.trim()), esperaMs: 300 });
+  
   const cargarFavoritas = useCallback(
     () => (existente ? Promise.resolve([]) : api<Bodega[]>('/favoritos')),
     [existente],
   );
+  
   const { datos: favoritas, cargando: cargandoFavoritas } = useRecurso<Bodega[]>(cargarFavoritas, []);
   const [nombre, setNombre] = useState(existente?.nombre ?? '');
   const [fechaInicio, setFecha] = useState(existente?.fechaInicio ?? '');
@@ -183,7 +192,18 @@ export default function CrearRutaScreen() {
               {buscando && <AppText variant="caption">Buscando…</AppText>}
               {errorBusqueda && <><AppText color="malbec">{errorBusqueda}</AppText><Button title="Reintentar" onPress={reintentarBusqueda} /></>}
               {encontradas.length > 0 && <View style={styles.chips}>{encontradas.map(chipImprescindible)}</View>}
-              {busqueda.trim() && !buscando && !errorBusqueda && encontradas.length === 0 && <AppText variant="caption">Sin resultados.</AppText>}
+              {busqueda.trim() && !buscando && !errorBusqueda && !hayMasBusqueda && encontradas.length === 0 && <AppText variant="caption">Sin resultados.</AppText>}
+              {/* Hay más coincidencias que las cargadas: se avisa y se ofrece la página siguiente. */}
+              {hayMasBusqueda && !buscando && (
+                <>
+                  <AppText variant="caption">Mostrando {resultadosBusqueda.length} de {totalBusqueda} resultados.</AppText>
+                  {buscandoMas
+                    ? <AppText variant="caption">Cargando más…</AppText>
+                    : errorMasBusqueda
+                      ? <><AppText color="malbec">{errorMasBusqueda}</AppText><Button title="Reintentar" onPress={reintentarMasBusqueda} /></>
+                      : <Button title="Ver más" onPress={verMasBusqueda} />}
+                </>
+              )}
             </View>
           </>
         )}

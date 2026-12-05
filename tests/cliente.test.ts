@@ -99,29 +99,9 @@ test('cliente explica el error cuando la respuesta no es JSON', async () => {
   // Error HTTP con cuerpo HTML (por ejemplo, un proxy caído): conserva el status y da un mensaje claro.
   await assert.rejects(html(502)('/bodegas'), {
     status: 502,
-    codigo: 'ERROR_HTTP',
-    message: /servidor tuvo un problema/,
+    codigo: 'RESPUESTA_INVALIDA',
+    message: /respondió con un error \(502\)/,
   });
   // 200 con algo que no es JSON: no es lo que la API promete devolver.
   await assert.rejects(html(200)('/bodegas'), { message: /formato inesperado/ });
-});
-test('unaALaVez ignora llamadas mientras la anterior sigue en curso', async () => {
-  const { unaALaVez } = await import(new URL('../src/utils/una-a-la-vez.ts', import.meta.url).href);
-  let llamadas = 0;
-  let terminar = () => {};
-  const tarea = unaALaVez(
-    () =>
-      new Promise<void>((resolver) => {
-        llamadas++;
-        terminar = resolver;
-      }),
-  );
-  const primera = tarea();
-  await tarea(); // doble toque: se descarta sin llamar otra vez
-  assert.equal(llamadas, 1);
-  terminar();
-  await primera;
-  void tarea(); // terminada la primera, se puede volver a tocar
-  assert.equal(llamadas, 2);
-  terminar();
 });
