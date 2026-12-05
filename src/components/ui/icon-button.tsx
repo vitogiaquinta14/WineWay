@@ -10,6 +10,7 @@ type IconButtonProps = {
   /** 'overlay' es para usar sobre fotos (fondo oscuro translúcido). */
   variant?: 'overlay' | 'plain';
   color?: ColorName;
+  disabled?: boolean;
 };
 
 export function IconButton({
@@ -18,14 +19,21 @@ export function IconButton({
   onPress,
   variant = 'plain',
   color,
+  disabled = false,
 }: IconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityState={{ disabled }}
       hitSlop={8}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, styles[variant], pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.button,
+        styles[variant],
+        (pressed || disabled) && styles.pressed,
+      ]}>
       <Icon
         name={icon}
         size={18}

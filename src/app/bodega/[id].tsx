@@ -17,7 +17,6 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Spacing } from '@/constants/theme';
 import type { Bodega } from '@/data/bodegas';
-import { useCatalogo } from '@/state/catalogo-context';
 import { useSesion } from '@/state/sesion-context';
 import { api } from '@/services/api';
 import { TextField } from '@/components/ui/text-field';
@@ -25,6 +24,7 @@ import { StarRating } from '@/components/ui/star-rating';
 import { AgregarARutaSheet } from '@/components/ruta/agregar-a-ruta-sheet';
 import { useRuta } from '@/state/ruta-context';
 import { confirmar } from '@/utils/confirmar';
+import { unaALaVez } from '@/utils/una-a-la-vez';
 
 function volver() {
   if (router.canGoBack()) {
@@ -40,7 +40,6 @@ export default function BodegaScreen() {
   return <DetalleBodega key={`${id}-${usuario?.id ?? 'visitante'}`} id={id} />;
 }
 function DetalleBodega({ id }: { id: string }) {
-  const { getBodega, recargar } = useCatalogo();
   const { sesionIniciada, usuario } = useSesion();
   const { rutas } = useRuta();
   const [agregando, setAgregando] = useState(false);
@@ -74,8 +73,13 @@ function DetalleBodega({ id }: { id: string }) {
     resenas: [],
     favorita: false,
   });
-  const bodega = datos.detalle ?? getBodega(id);
-  const { resenas, favorita } = datos;
+  const bodega = datos.detalle;
+  const { resenas } = datos;
+  // Actualización optimista: el corazón cambia apenas se toca, sin esperar a la API.
+  // null = todavía no se tocó, se muestra lo que vino del servidor.
+  const [favoritaOptimista, setFavoritaOptimista] = useState<boolean | null>(null);
+  const favorita = favoritaOptimista ?? datos.favorita;
+  const [guardandoFavorita, setGuardandoFavorita] = useState(false);
   const propia = resenas.find((r) => r.usuario.username === usuario?.username);
   const [valoracionEditada, setValoracion] = useState<number | null>(null);
   const [comentarioEditado, setComentario] = useState<string | null>(null);
@@ -90,7 +94,6 @@ function DetalleBodega({ id }: { id: string }) {
     try {
       await api(path, { method, body });
       await cargar();
-      await recargar();
       setValoracion(null);
       setComentario(null);
     } catch (e) {
@@ -99,6 +102,26 @@ function DetalleBodega({ id }: { id: string }) {
       setEnviando(false);
     }
   };
+  // Se crea una sola vez (inicializador de useState) para que el bloqueo de unaALaVez
+  // sobreviva entre renders. Recibe el valor nuevo como argumento para no leer un estado viejo.
+  const [alternarFavorita] = useState(() =>
+    unaALaVez(async (nueva: boolean) => {
+      setFavoritaOptimista(nueva);
+      setGuardandoFavorita(true);
+      setError(null);
+      try {
+        // PUT y DELETE son idempotentes en la API: repetirlos no duplica el favorito.
+        await api(`/favoritos/${id}`, { method: nueva ? 'PUT' : 'DELETE' });
+      } catch (e) {
+        setFavoritaOptimista(!nueva); // la API no lo guardó: se vuelve al estado anterior
+        setError(
+          `No se pudo ${nueva ? 'guardar' : 'quitar'} el favorito. ${(e as Error).message}`,
+        );
+      } finally {
+        setGuardandoFavorita(false);
+      }
+    }),
+  );
 
   if (!bodega) {
     return (
@@ -120,11 +143,10 @@ function DetalleBodega({ id }: { id: string }) {
       <BodegaHero
         bodega={bodega}
         favorita={favorita}
+        guardandoFavorita={guardandoFavorita}
         onBack={volver}
         onToggleFavorita={() =>
-          sesionIniciada
-            ? void mutar(`/favoritos/${id}`, favorita ? 'DELETE' : 'PUT')
-            : router.push('/login')
+          sesionIniciada ? void alternarFavorita(!favorita) : router.push('/login')
         }
       />
 

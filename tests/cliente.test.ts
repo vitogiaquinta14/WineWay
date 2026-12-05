@@ -66,3 +66,62 @@ test('cliente conserva errores de campo para mostrarlos en la entrada correspond
     campos,
   });
 });
+test('cliente corta con timeout si el servidor no responde', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  let senal: AbortSignal | undefined;
+  const cliente = crearCliente({
+    baseUrl: 'http://api.test/api',
+    getToken: () => null,
+    timeoutMs: 20,
+    // Simula un servidor colgado: sólo termina cuando el cliente aborta la solicitud.
+    fetcher: (_url: string, options: RequestInit) =>
+      new Promise<Response>((_resolver, rechazar) => {
+        senal = options.signal ?? undefined;
+        senal?.addEventListener('abort', () => rechazar(new DOMException('Abortado', 'AbortError')));
+      }),
+  });
+  await assert.rejects(cliente('/bodegas'), { message: /tardó demasiado/ });
+  assert.equal(senal?.aborted, true);
+});
+test('cliente explica el error cuando la respuesta no es JSON', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  const html = (status: number) =>
+    crearCliente({
+      baseUrl: 'http://api.test/api',
+      getToken: () => null,
+      fetcher: async () =>
+        new Response('<html>Bad Gateway</html>', { status, headers: { 'Content-Type': 'text/html' } }),
+    });
+  // Error HTTP con cuerpo HTML (por ejemplo, un proxy caído): conserva el status y da un mensaje claro.
+  await assert.rejects(html(502)('/bodegas'), {
+    status: 502,
+    codigo: 'ERROR_HTTP',
+    message: /servidor tuvo un problema/,
+  });
+  // 200 con algo que no es JSON: no es lo que la API promete devolver.
+  await assert.rejects(html(200)('/bodegas'), { message: /formato inesperado/ });
+});
+test('unaALaVez ignora llamadas mientras la anterior sigue en curso', async () => {
+  const { unaALaVez } = await import(new URL('../src/utils/una-a-la-vez.ts', import.meta.url).href);
+  let llamadas = 0;
+  let terminar = () => {};
+  const tarea = unaALaVez(
+    () =>
+      new Promise<void>((resolver) => {
+        llamadas++;
+        terminar = resolver;
+      }),
+  );
+  const primera = tarea();
+  await tarea(); // doble toque: se descarta sin llamar otra vez
+  assert.equal(llamadas, 1);
+  terminar();
+  await primera;
+  void tarea(); // terminada la primera, se puede volver a tocar
+  assert.equal(llamadas, 2);
+  terminar();
+});

@@ -24,7 +24,9 @@ export function HomeHero({
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top + Spacing.xxxl }]}>
+    // Perfil arriba y textos abajo van en el flujo (sin posiciones absolutas): si la fuente
+    // crece, el hero se agranda en lugar de encimar los elementos.
+    <View style={[styles.container, { paddingTop: insets.top + Spacing.sm }]}>
       {image ? (
         <Photo source={image} style={StyleSheet.absoluteFill} />
       ) : (
@@ -32,7 +34,7 @@ export function HomeHero({
       )}
       <View style={styles.overlay} />
 
-      <View style={[styles.profile, { top: insets.top + Spacing.sm }]}>
+      <View style={styles.profile}>
         <IconButton
           icon="profile"
           variant="overlay"
@@ -42,10 +44,10 @@ export function HomeHero({
       </View>
 
       <View style={styles.content}>
-        <AppText variant="label" color="terracota" style={styles.locationLabel}>
+        <AppText variant="label" color="terracota">
           Mendoza, Argentina
         </AppText>
-        <AppText variant="display" color="terracotaSoft" style={styles.title}>
+        <AppText variant="display" color="terracotaSoft">
           Explorá la cuna del Malbec
         </AppText>
         <Pressable
@@ -65,7 +67,8 @@ export function HomeHero({
 const styles = StyleSheet.create({
   container: {
     minHeight: 320,
-    justifyContent: 'flex-end',
+    justifyContent: 'space-between',
+    gap: Spacing.xl,
     paddingHorizontal: Spacing.lg,
     paddingBottom: Spacing.xl,
   },
@@ -77,21 +80,11 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(50, 30, 32, 0.55)',
   },
   profile: {
-    position: 'absolute',
-    right: Spacing.lg,
+    alignSelf: 'flex-end',
   },
   content: {
-    position: 'relative',
     gap: Spacing.sm,
     maxWidth: 280,
-  },
-  locationLabel: {
-    position: 'absolute',
-    bottom: 200,
-  },
-  title: {
-    position: 'absolute',
-    bottom: 132,
   },
   cta: {
     flexDirection: 'row',

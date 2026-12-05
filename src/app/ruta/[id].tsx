@@ -1,17 +1,14 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
 import { ItinerarioDia } from '@/components/ruta/itinerario-dia';
 import { RutaMap } from '@/components/ruta/ruta-map';
 import type { Parada } from '@/components/ruta/ruta-map.types';
-import { Chip } from '@/components/ui/chip';
-import { SegmentedControl } from '@/components/ui/segmented-control';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
 import { EmptyState } from '@/components/ui/empty-state';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
+import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Colors, Spacing } from '@/constants/theme';
 import { formatPrecio } from '@/data/bodegas';
 import { agruparDias, horaMendoza, rangoFechas, type Visita } from '@/data/rutas';
@@ -20,6 +17,9 @@ import { exportarCalendario } from '@/services/exportar-calendario';
 import { useRuta } from '@/state/ruta-context';
 import { confirmar } from '@/utils/confirmar';
 import { volver } from '@/utils/navegacion';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useMemo, useState } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 const vistas = [
   { value: 'itinerario', label: 'Itinerario' },
@@ -31,6 +31,7 @@ const COLORES_DIA = [Colors.malbec, Colors.terracota, Colors.oliva, Colors.wineD
 export default function RutaScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { rutas, cargando, quitarVisita, eliminar } = useRuta();
+  //encuentra la ruta especifica. Las saca de RutaContext.
   const ruta = rutas.find((r) => r.id === id);
   const [fallo, setFallo] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
@@ -120,6 +121,7 @@ export default function RutaScreen() {
             disabled={exportando || ruta.visitas.length === 0}
             onPress={() => {
               if (exportando) return;
+              //Bloqueante, si ya toque, no vuelve a exportar
               setExportando(true);
               setFallo(null);
               void exportarCalendario(ruta)

@@ -7,10 +7,9 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { TextField } from '@/components/ui/text-field';
 import { SearchField } from '@/components/ui/search-field';
-import { normalizar } from '@/utils/texto';
 import { Chip } from '@/components/ui/chip';
 import { useRuta } from '@/state/ruta-context';
-import { useCatalogo } from '@/state/catalogo-context';
+import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
 import { useRecurso } from '@/state/use-recurso';
 import { api } from '@/services/api';
 import type { Bodega } from '@/data/bodegas';
@@ -31,13 +30,19 @@ export default function CrearRutaScreen() {
   const params = useLocalSearchParams<{ id?: string; aviso?: string }>();
   const { generar, editar, rutas } = useRuta();
   const existente = rutas.find((r) => r.id === params.id);
-  const { bodegas, cargando: cargandoCatalogo, error: errorCatalogo, recargar: recargarCatalogo } = useCatalogo();
   const [busqueda, setBusqueda] = useState('');
+  // El buscador consulta la API (filtrada y paginada) en vez de recorrer el catálogo entero.
+  const {
+    bodegas: resultadosBusqueda,
+    cargando: buscando,
+    error: errorBusqueda,
+    recargar: reintentarBusqueda,
+  } = useBodegasPaginadas({ busqueda }, { limite: 10, activo: Boolean(busqueda.trim()), esperaMs: 300 });
   const cargarFavoritas = useCallback(
     () => (existente ? Promise.resolve([]) : api<Bodega[]>('/favoritos')),
     [existente],
   );
-  const { datos: favoritas } = useRecurso<Bodega[]>(cargarFavoritas, []);
+  const { datos: favoritas, cargando: cargandoFavoritas } = useRecurso<Bodega[]>(cargarFavoritas, []);
   const [nombre, setNombre] = useState(existente?.nombre ?? '');
   const [fechaInicio, setFecha] = useState(existente?.fechaInicio ?? '');
   const [fechaFin, setFechaFin] = useState(existente ? sumarDias(existente.fechaInicio, existente.cantidadDias - 1) : '');
@@ -50,7 +55,9 @@ export default function CrearRutaScreen() {
   );
   const [cantidadVisitas, setCantidadVisitas] = useState('2');
   const [cantidadAlmuerzos, setCantidadAlmuerzos] = useState('0');
-  const [imprescindibles, setImprescindibles] = useState<string[]>([]);
+  // Se guardan las bodegas elegidas completas: ya no hay un catálogo en memoria donde buscarlas por id.
+  const [elegidas, setElegidas] = useState<Bodega[]>([]);
+  const imprescindibles = elegidas.map((b) => b.id);
   const [desde, setDesde] = useState('10:00');
   const [hasta, setHasta] = useState('18:00');
   const [finRechazado, setFinRechazado] = useState(false);
@@ -101,21 +108,24 @@ export default function CrearRutaScreen() {
     }
   };
   // Imprescindibles: arriba favoritas y ya elegidas; el buscador suma el resto del catálogo.
-  const fijas = bodegas.filter((b) => b.activa && (imprescindibles.includes(b.id) || favoritas.some((f) => f.id === b.id)));
+  const fijas = [
+    ...favoritas.filter((b) => b.activa),
+    ...elegidas.filter((b) => !favoritas.some((f) => f.id === b.id)),
+  ];
   const encontradas = busqueda.trim()
-    ? bodegas.filter((b) => b.activa && !fijas.includes(b) && normalizar(`${b.nombre} ${b.zona}`).includes(normalizar(busqueda)))
+    ? resultadosBusqueda.filter((b) => !fijas.some((f) => f.id === b.id))
     : [];
-  const alternarImprescindible = (id: string) => {
-    if (imprescindibles.includes(id)) {
-      setImprescindibles(imprescindibles.filter((i) => i !== id));
-    } else if (imprescindibles.length < 12) {
-      const siguientes = [...imprescindibles, id];
-      setImprescindibles(siguientes);
+  const alternarImprescindible = (bodega: Bodega) => {
+    if (imprescindibles.includes(bodega.id)) {
+      setElegidas(elegidas.filter((b) => b.id !== bodega.id));
+    } else if (elegidas.length < 12) {
+      const siguientes = [...elegidas, bodega];
+      setElegidas(siguientes);
       setCantidadVisitas((valor) => String(Math.max(Number(valor) || 0, siguientes.length)));
     }
   };
   const chipImprescindible = (b: Bodega) => (
-    <Chip key={b.id} label={b.nombre} selected={imprescindibles.includes(b.id)} onPress={() => alternarImprescindible(b.id)} />
+    <Chip key={b.id} label={b.nombre} selected={imprescindibles.includes(b.id)} onPress={() => alternarImprescindible(b)} />
   );
   return (
     <Screen scroll>
@@ -166,14 +176,14 @@ export default function CrearRutaScreen() {
                 <AppText variant="heading">Bodegas imprescindibles</AppText>
                 <AppText variant="caption">Opcional · {imprescindibles.length} de 12 elegidas</AppText>
               </View>
-              {cargandoCatalogo && <AppText>Cargando bodegas…</AppText>}
-              {errorCatalogo && <><AppText color="malbec">{errorCatalogo}</AppText><Button title="Reintentar" onPress={() => void recargarCatalogo()} /></>}
               {fijas.length > 0
                 ? <View style={styles.chips}>{fijas.map(chipImprescindible)}</View>
-                : !cargandoCatalogo && <AppText variant="caption">Todavía no tenés favoritas. Buscá una bodega.</AppText>}
+                : !cargandoFavoritas && <AppText variant="caption">Todavía no tenés favoritas. Buscá una bodega.</AppText>}
               <SearchField value={busqueda} onChangeText={setBusqueda} placeholder="Buscar otra bodega o zona" />
+              {buscando && <AppText variant="caption">Buscando…</AppText>}
+              {errorBusqueda && <><AppText color="malbec">{errorBusqueda}</AppText><Button title="Reintentar" onPress={reintentarBusqueda} /></>}
               {encontradas.length > 0 && <View style={styles.chips}>{encontradas.map(chipImprescindible)}</View>}
-              {busqueda.trim() && encontradas.length === 0 && <AppText variant="caption">Sin resultados.</AppText>}
+              {busqueda.trim() && !buscando && !errorBusqueda && encontradas.length === 0 && <AppText variant="caption">Sin resultados.</AppText>}
             </View>
           </>
         )}
@@ -181,7 +191,7 @@ export default function CrearRutaScreen() {
         {error && <AppText color="malbec">{error}</AppText>}
         <Button
           title={guardando ? existente ? 'Recalculando…' : 'Analizando recorrido…' : !existente ? 'Generar y guardar ruta' : 'Recalcular ruta'}
-          disabled={guardando || !formularioValido || (!existente && (cargandoCatalogo || !!errorCatalogo))}
+          disabled={guardando || !formularioValido}
           onPress={() => void guardar()}
         />
         {guardando && !existente && <AppText variant="caption">Estamos seleccionando experiencias disponibles y organizando los horarios.</AppText>}
