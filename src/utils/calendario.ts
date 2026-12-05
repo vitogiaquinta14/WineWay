@@ -31,6 +31,7 @@ function plegar(linea: string) {
 /** Una copia del itinerario: un evento por visita, con horas absolutas en UTC. */
 export function crearCalendario(ruta: Ruta, ahora = new Date()): string {
   if (!ruta.visitas.length) throw new Error('La ruta no tiene visitas para agendar.');
+  //cabecera, siempre.
   const lineas = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -38,6 +39,7 @@ export function crearCalendario(ruta: Ruta, ahora = new Date()): string {
     'CALSCALE:GREGORIAN',
     `X-WR-CALNAME:${texto(ruta.nombre)}`,
   ];
+  //recorre visita por visita, generando un evento por cada una.
   for (const visita of ruta.visitas) {
     const inicio = new Date(visita.inicio);
     if (!Number.isFinite(inicio.getTime()) || !Number.isFinite(visita.duracionMin) || visita.duracionMin <= 0) {
@@ -50,6 +52,7 @@ export function crearCalendario(ruta: Ruta, ahora = new Date()): string {
       `${ruta.cantidadPersonas} personas`,
       'Visita planificada en WineWay. No constituye una reserva.',
     ].filter(Boolean).join('\n');
+    //aca se define el evento, con su UID, fecha de inicio y fin, resumen, ubicación y descripción.
     lineas.push(
       'BEGIN:VEVENT',
       `UID:${encodeURIComponent(ruta.id)}-${encodeURIComponent(visita.id)}@wineway`,

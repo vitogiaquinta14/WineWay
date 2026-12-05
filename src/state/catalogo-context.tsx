@@ -1,5 +1,4 @@
 import { createContext, use, useCallback, type ReactNode } from 'react';
-import type { Bodega } from '@/data/bodegas';
 import { api } from '@/services/api';
 import { useRecurso } from './use-recurso';
 type Filtros = {
@@ -11,47 +10,22 @@ type Filtros = {
   cepas: { id: string; nombre: string }[];
   tiposExperiencia: { id: string; nombre: string; gastronomia: boolean }[];
 };
+// El contexto guarda sólo las opciones de los filtros (zonas, cepas…), que son pocas.
+// Las bodegas NO se guardan acá: cada pantalla las pide paginadas y filtradas a la API
+// con useBodegasPaginadas.
 type Catalogo = {
-  bodegas: Bodega[];
   zonas: string[];
   filtros: Filtros | null;
   cargando: boolean;
   error: string | null;
   recargar: () => Promise<void>;
-  getBodega: (id: string) => Bodega | undefined;
 };
 const Contexto = createContext<Catalogo | null>(null);
 export function CatalogoProvider({ children }: { children: ReactNode }) {
-  const cargar = useCallback(async () => {
-    const [primero, filtros] = await Promise.all([
-      api<{ items: Bodega[]; total: number }>('/bodegas?limite=100'),
-      api<Filtros>('/catalogo/filtros'),
-    ]);
-    let items = primero.items;
-    for (let pagina = 2; items.length < primero.total; pagina++) {
-      const siguiente = await api<{ items: Bodega[] }>(`/bodegas?limite=100&pagina=${pagina}`);
-      if (!siguiente.items.length) break;
-      items = items.concat(siguiente.items);
-    }
-    return { bodegas: items, filtros };
-  }, []);
-  const { datos, error, cargando, recargar } = useRecurso<{
-    bodegas: Bodega[];
-    filtros: Filtros | null;
-  }>(cargar, { bodegas: [], filtros: null });
-  const { bodegas, filtros } = datos;
+  const cargar = useCallback(() => api<Filtros>('/catalogo/filtros'), []);
+  const { datos: filtros, error, cargando, recargar } = useRecurso<Filtros | null>(cargar, null);
   return (
-    <Contexto
-      value={{
-        bodegas,
-        filtros,
-        zonas: filtros?.zonas ?? [],
-        cargando,
-        error,
-        recargar,
-        getBodega: (id) => bodegas.find((b) => b.id === id),
-      }}
-    >
+    <Contexto value={{ filtros, zonas: filtros?.zonas ?? [], cargando, error, recargar }}>
       {children}
     </Contexto>
   );

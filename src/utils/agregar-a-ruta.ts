@@ -1,4 +1,5 @@
 import { sumarDias } from './formulario-ruta';
+import { instanteLocal } from './zona-horaria';
 
 /**
  * Qué días y horarios puede elegir la usuaria al agregar una experiencia a una ruta.
@@ -46,8 +47,8 @@ export function horariosParaAgregar(ruta: RutaBase, experiencia: ExperienciaBase
     .filter((m) => m + experiencia.duracionMin <= 1440)
     .sort((a, b) => a - b)
     .map((m) => {
-      // Mendoza no tiene horario de verano: siempre UTC-3.
-      const inicio = new Date(`${fecha}T${hora(m)}:00-03:00`);
+      // El minuto m es hora de Mendoza: el desfase con UTC lo da ZONA_HORARIA.
+      const inicio = instanteLocal(fecha, m);
       const fin = inicio.getTime() + experiencia.duracionMin * 60000;
       const libre = ruta.visitas.every((v) => {
         const desde = Date.parse(v.inicio);

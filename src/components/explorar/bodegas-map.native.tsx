@@ -24,6 +24,8 @@ const REGION_MENDOZA: Region = {
 /** Mapa nativo con marcadores de las bodegas y ubicación puntual opcional. */
 export function BodegasMap({ bodegas, bodegaDestacada, onBodegaPress }: BodegasMapProps) {
   const mapRef = useRef<MapView>(null);
+  //hook en use-mi-ubicacion que devuelve la ubicacion del usuario y una funcion para actualizarla. La ubicacion es un objeto con latitud y longitud.
+  //useMiUbicacion maneja los permisos de ubicacion, mediante expo-location
   const ubicacion = useMiUbicacion((coordenadas) =>
     mapRef.current?.animateToRegion(
       { ...coordenadas, latitudeDelta: 0.12, longitudeDelta: 0.12 },

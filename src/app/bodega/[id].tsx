@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useRecurso } from '@/state/use-recurso';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -17,7 +17,6 @@ import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
 import { Spacing } from '@/constants/theme';
 import type { Bodega } from '@/data/bodegas';
-import { useCatalogo } from '@/state/catalogo-context';
 import { useSesion } from '@/state/sesion-context';
 import { api } from '@/services/api';
 import { TextField } from '@/components/ui/text-field';
@@ -40,7 +39,6 @@ export default function BodegaScreen() {
   return <DetalleBodega key={`${id}-${usuario?.id ?? 'visitante'}`} id={id} />;
 }
 function DetalleBodega({ id }: { id: string }) {
-  const { getBodega, recargar } = useCatalogo();
   const { sesionIniciada, usuario } = useSesion();
   const { rutas } = useRuta();
   const [agregando, setAgregando] = useState(false);
@@ -74,8 +72,12 @@ function DetalleBodega({ id }: { id: string }) {
     resenas: [],
     favorita: false,
   });
-  const bodega = datos.detalle ?? getBodega(id);
-  const { resenas, favorita } = datos;
+  const bodega = datos.detalle;
+  const { resenas } = datos;
+  // Actualización optimista: el corazón muestra lo que se tocó sin esperar a la API.
+  // null = todavía no se tocó, se muestra lo que dijo el servidor.
+  const [favoritaLocal, setFavoritaLocal] = useState<boolean | null>(null);
+  const favorita = favoritaLocal ?? datos.favorita;
   const propia = resenas.find((r) => r.usuario.username === usuario?.username);
   const [valoracionEditada, setValoracion] = useState<number | null>(null);
   const [comentarioEditado, setComentario] = useState<string | null>(null);
@@ -90,7 +92,6 @@ function DetalleBodega({ id }: { id: string }) {
     try {
       await api(path, { method, body });
       await cargar();
-      await recargar();
       setValoracion(null);
       setComentario(null);
     } catch (e) {
@@ -98,6 +99,24 @@ function DetalleBodega({ id }: { id: string }) {
     } finally {
       setEnviando(false);
     }
+  };
+  // Bloqueo contra el doble toque: mientras el PUT/DELETE está en curso, los demás toques se
+  // ignoran. Es un ref y no un estado porque cambia en el acto; un estado recién se actualiza
+  // en el próximo render, y dos toques rápidos llegan antes.
+  const guardandoFavorita = useRef(false);
+  const alternarFavorita = async () => {
+    if (guardandoFavorita.current) return;
+    guardandoFavorita.current = true;
+    const nueva = !favorita;
+    setFavoritaLocal(nueva); // optimista: el corazón cambia ya
+    setError(null);
+    try {
+      await api(`/favoritos/${id}`, { method: nueva ? 'PUT' : 'DELETE' });
+    } catch (e) {
+      setFavoritaLocal(!nueva); // la API no lo guardó: vuelve a como estaba
+      setError((e as Error).message);
+    }
+    guardandoFavorita.current = false;
   };
 
   if (!bodega) {
@@ -122,9 +141,7 @@ function DetalleBodega({ id }: { id: string }) {
         favorita={favorita}
         onBack={volver}
         onToggleFavorita={() =>
-          sesionIniciada
-            ? void mutar(`/favoritos/${id}`, favorita ? 'DELETE' : 'PUT')
-            : router.push('/login')
+          sesionIniciada ? void alternarFavorita() : router.push('/login')
         }
       />
 

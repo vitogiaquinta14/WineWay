@@ -20,7 +20,9 @@ export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: Bodeg
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.container}>
+    // Botones arriba y nombre abajo van en el flujo: un nombre largo agranda el hero
+    // en lugar de meterse detrás de los botones.
+    <View style={[styles.container, { paddingTop: insets.top + Spacing.sm }]}>
       {bodega.imagen ? (
         <Photo source={bodega.imagen} style={StyleSheet.absoluteFill} />
       ) : (
@@ -28,7 +30,7 @@ export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: Bodeg
       )}
       <View style={styles.overlay} />
 
-      <View style={[styles.actions, { top: insets.top + Spacing.sm }]}>
+      <View style={styles.actions}>
         <IconButton icon="back" variant="overlay" accessibilityLabel="Volver" onPress={onBack} />
         <IconButton
           icon={favorita ? 'heartFill' : 'heart'}
@@ -45,7 +47,7 @@ export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: Bodeg
         </AppText>
         <View style={styles.location}>
           <Icon name="pin" size={12} color="textOnPrimary" />
-          <AppText variant="caption" color="textOnPrimary">
+          <AppText variant="caption" color="textOnPrimary" style={styles.locationText}>
             {bodega.localidad}, {bodega.zona}
           </AppText>
         </View>
@@ -56,8 +58,11 @@ export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: Bodeg
 
 const styles = StyleSheet.create({
   container: {
-    height: 300,
-    justifyContent: 'flex-end',
+    minHeight: 300,
+    justifyContent: 'space-between',
+    gap: Spacing.lg,
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.lg,
   },
   fallback: {
     backgroundColor: Colors.wineDark,
@@ -67,19 +72,18 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(50, 30, 32, 0.3)',
   },
   actions: {
-    position: 'absolute',
-    left: Spacing.lg,
-    right: Spacing.lg,
     flexDirection: 'row',
     justifyContent: 'space-between',
   },
   content: {
-    padding: Spacing.lg,
     gap: Spacing.xs,
   },
   location: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.xs,
+  },
+  locationText: {
+    flexShrink: 1,
   },
 });

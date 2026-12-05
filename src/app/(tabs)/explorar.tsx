@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Keyboard,
   Modal,
@@ -25,6 +26,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatPrecio, type Bodega, type Zona } from '@/data/bodegas';
 import { useCatalogo } from '@/state/catalogo-context';
+import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
 import { normalizar } from '@/utils/texto';
 
 type Vista = 'lista' | 'mapa';
@@ -38,15 +40,14 @@ const vistas = [
   { value: 'mapa', label: 'Mapa' },
 ] as const;
 
-function coincide(bodega: Bodega, busqueda: string) {
-  const texto = normalizar(
-    [bodega.nombre, bodega.experienciaDestacada, bodega.localidad, bodega.zona].join(' '),
-  );
-  return texto.includes(normalizar(busqueda.trim()));
-}
+// Bodegas por página en la Lista. El Mapa necesita todos los pines del filtro en un solo
+// pedido, así que usa el máximo que acepta la API.
+const POR_PAGINA = 10;
+const MAXIMO_MAPA = 100;
+// Espera a que el filtro (o el texto) deje de cambiar antes de consultar a la API.
+const ESPERA_MS = 300;
 
 export default function ExplorarScreen() {
-  const { bodegas, error, cargando, recargar } = useCatalogo();//useCatalogo() es un hook que devuelve el estado del catálogo de bodegas, incluyendo la lista de bodegas, si hay un error, si está cargando y una función para recargar los datos. Un hook es una función que permite usar el estado y otras características de React en componentes funcionales. En este caso, useCatalogo() se usa para obtener los datos del catálogo de bodegas y su estado asociado.
   const [busqueda, setBusqueda] = useState('');
   const [busquedaAplicada, setBusquedaAplicada] = useState('');//useState es un hook que permite agregar estado a un componente funcional. En este caso, se usa para almacenar el texto de búsqueda que el usuario ingresa y el texto de búsqueda que se aplica al filtrar las bodegas. La diferencia es que busqueda se actualiza cada vez que el usuario escribe, mientras que busquedaAplicada solo se actualiza cuando el usuario presiona buscar o selecciona una bodega. 
   const [mostrarSugerencias, setMostrarSugerencias] = useState(false);//muestra sugerencias al tipear busqueda
@@ -57,16 +58,34 @@ export default function ExplorarScreen() {
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [bodegaSeleccionada, setBodegaSeleccionada] = useState<Bodega>();//se usa para almacenar la bodega que el usuario selecciona en la vista de mapa. Se inicializa con undefined ==> no hay bodega seleccionada.
 
-  const resultados = bodegas.filter(
-    (bodega) =>
-      (zona === null || bodega.zona === zona) &&
-      (bodega.precio === null ||
-        (bodega.precio >= precioMinimo && bodega.precio <= precioMaximo)) &&
-      coincide(bodega, busquedaAplicada),
+  // Los filtros ya no se aplican acá: viajan a la API, que filtra y pagina en la base.
+  // Cada vez que cambia uno, el hook descarta lo cargado y pide la página 1.
+  const {
+    bodegas: resultados,
+    total,
+    cargando,
+    cargandoMas,
+    error,
+    errorMas,
+    hayMas,
+    cargarMas,
+    reintentarMas,
+    recargar,
+  } = useBodegasPaginadas(
+    {
+      zona,
+      busqueda: busquedaAplicada,
+      // El precio se manda sólo si el rango no es el completo.
+      precioMin: precioMinimo !== PRECIO_MINIMO ? precioMinimo : undefined,
+      precioMax: precioMaximo !== PRECIO_MAXIMO ? precioMaximo : undefined,
+    },
+    { limite: vista === 'mapa' ? MAXIMO_MAPA : POR_PAGINA, esperaMs: ESPERA_MS },
   );
-  const sugerencias = busqueda.trim()
-    ? bodegas.filter((bodega) => normalizar(bodega.nombre).includes(normalizar(busqueda.trim())))
-    : [];
+  // Sugerencias mientras se escribe: también las busca la API (5 como máximo).
+  const { bodegas: sugerencias } = useBodegasPaginadas(
+    { busqueda },
+    { limite: 5, activo: mostrarSugerencias && Boolean(busqueda.trim()), esperaMs: ESPERA_MS },
+  );
 
   const hayFiltrosActivos =
     zona !== null || precioMinimo !== PRECIO_MINIMO || precioMaximo !== PRECIO_MAXIMO;
@@ -114,6 +133,11 @@ export default function ExplorarScreen() {
       <View style={styles.header}>
         <AppText variant="title">Explorar Bodegas</AppText>
         {cargando && <AppText>Cargando…</AppText>}
+        {!cargando && !error && (
+          <AppText variant="caption" color="textMuted">
+            {total === 1 ? '1 bodega' : `${total} bodegas`}
+          </AppText>
+        )}
         {error && (
           <>
             <AppText>{error}</AppText>
@@ -194,17 +218,70 @@ export default function ExplorarScreen() {
           showsVerticalScrollIndicator={false}
           keyboardDismissMode="on-drag"
           keyboardShouldPersistTaps="handled"
-          ListEmptyComponent={
-            <EmptyState
-              icon="search"
-              title="Sin resultados"
-              description="Probá con otro nombre o cambiá la zona seleccionada."
+          // Scroll infinito: cuando falta media pantalla para el final, pide la página siguiente.
+          onEndReached={cargarMas}
+          onEndReachedThreshold={0.5}
+          ListFooterComponent={
+            <PieLista
+              cargandoMas={cargandoMas}
+              errorMas={errorMas}
+              hayMas={hayMas}
+              total={total}
+              onReintentar={reintentarMas}
             />
+          }
+          ListEmptyComponent={
+            cargando ? undefined : (
+              <EmptyState
+                icon="search"
+                title="Sin resultados"
+                description="Probá con otro nombre o cambiá la zona seleccionada."
+              />
+            )
           }
         />
       )}
     </Screen>
   );
+}
+
+type PieListaProps = {
+  cargandoMas: boolean;
+  errorMas: string | null;
+  hayMas: boolean;
+  total: number;
+  onReintentar: () => void;
+};
+
+// Pie de la lista: muestra si está cargando más, si falló o si ya se vio todo.
+function PieLista({ cargandoMas, errorMas, hayMas, total, onReintentar }: PieListaProps) {
+  if (cargandoMas)
+    return (
+      <View style={styles.footer}>
+        <ActivityIndicator color={Colors.malbec} />
+        <AppText variant="caption" color="textMuted">
+          Cargando más bodegas…
+        </AppText>
+      </View>
+    );
+  if (errorMas)
+    return (
+      <View style={styles.footer}>
+        <AppText variant="caption" color="textMuted">
+          No se pudieron cargar más bodegas.
+        </AppText>
+        <Button title="Reintentar" onPress={onReintentar} />
+      </View>
+    );
+  if (!hayMas && total > 0)
+    return (
+      <View style={styles.footer}>
+        <AppText variant="caption" color="textMuted">
+          {total === 1 ? 'Viste la única bodega' : `Viste las ${total} bodegas`}
+        </AppText>
+      </View>
+    );
+  return null;
 }
 
 type FiltersSheetProps = { //esto define el tipo de las props que recibe el componente FiltersSheet. Es un objeto con las siguientes propiedades:
@@ -502,6 +579,11 @@ const styles = StyleSheet.create({
   },
   suggestionName: {
     flex: 1,
+  },
+  footer: {
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.lg,
   },
   list: {
     flexGrow: 1,

@@ -1,3 +1,4 @@
+import { ZONA_HORARIA } from './zona-horaria';
 export const cuentaVacia = {
   nombre: '',
   apellido: '',
@@ -15,7 +16,7 @@ export type ModoCuenta = 'registro' | 'perfil';
 
 export function hoyMendoza(): string {
   const partes = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Mendoza',
+    timeZone: ZONA_HORARIA,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

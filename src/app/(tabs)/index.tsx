@@ -11,7 +11,7 @@ import { SectionHeader } from '@/components/ui/section-header';
 import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { rangoFechas } from '@/data/rutas';
-import { useCatalogo } from '@/state/catalogo-context';
+import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
 import { useRuta } from '@/state/ruta-context';
 import { AppText } from '@/components/ui/app-text';
 
@@ -21,9 +21,14 @@ export default function HomeScreen() {
   // El hero es oscuro: la barra de estado va en blanco solo mientras se ve la Home.
   const focused = useIsFocused();
   const { usuario } = useSesion();
-  const { bodegas, error, cargando, recargar } = useCatalogo();
+  // Sólo las recomendadas: la API las filtra (recomendada=true) en vez de bajar todo el catálogo.
+  const {
+    bodegas: bodegasRecomendadas,
+    error,
+    cargando,
+    recargar,
+  } = useBodegasPaginadas({ recomendada: true }, { limite: 10 });
   const { rutas } = useRuta();
-  const bodegasRecomendadas = bodegas.filter((b) => b.recomendada);
   const siguiente = rutas
     .filter((r) => r.estado === 'VIGENTE')
     .sort((a, b) => a.visitas[0].inicio.localeCompare(b.visitas[0].inicio))[0];

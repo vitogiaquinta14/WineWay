@@ -66,3 +66,42 @@ test('cliente conserva errores de campo para mostrarlos en la entrada correspond
     campos,
   });
 });
+test('cliente corta con timeout si el servidor no responde', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  let senal: AbortSignal | undefined;
+  const cliente = crearCliente({
+    baseUrl: 'http://api.test/api',
+    getToken: () => null,
+    timeoutMs: 20,
+    // Simula un servidor colgado: sólo termina cuando el cliente aborta la solicitud.
+    fetcher: (_url: string, options: RequestInit) =>
+      new Promise<Response>((_resolver, rechazar) => {
+        senal = options.signal ?? undefined;
+        senal?.addEventListener('abort', () => rechazar(new DOMException('Abortado', 'AbortError')));
+      }),
+  });
+  await assert.rejects(cliente('/bodegas'), { message: /tardó demasiado/ });
+  assert.equal(senal?.aborted, true);
+});
+test('cliente explica el error cuando la respuesta no es JSON', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  const html = (status: number) =>
+    crearCliente({
+      baseUrl: 'http://api.test/api',
+      getToken: () => null,
+      fetcher: async () =>
+        new Response('<html>Bad Gateway</html>', { status, headers: { 'Content-Type': 'text/html' } }),
+    });
+  // Error HTTP con cuerpo HTML (por ejemplo, un proxy caído): conserva el status y da un mensaje claro.
+  await assert.rejects(html(502)('/bodegas'), {
+    status: 502,
+    codigo: 'RESPUESTA_INVALIDA',
+    message: /respondió con un error \(502\)/,
+  });
+  // 200 con algo que no es JSON: no es lo que la API promete devolver.
+  await assert.rejects(html(200)('/bodegas'), { message: /formato inesperado/ });
+});

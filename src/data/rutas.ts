@@ -1,3 +1,4 @@
+import { ZONA_HORARIA } from '../utils/zona-horaria';
 import type { Bodega } from './bodegas';
 export type Visita = {
   id: string;
@@ -77,7 +78,7 @@ export function agruparDias(ruta: Ruta): DiaRuta[] {
 }
 export function fechaMendoza(inicio: string) {
   const p = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'America/Argentina/Mendoza',
+    timeZone: ZONA_HORARIA,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -87,7 +88,7 @@ export function fechaMendoza(inicio: string) {
 }
 export function horaMendoza(inicio: string) {
   return new Intl.DateTimeFormat('es-AR', {
-    timeZone: 'America/Argentina/Mendoza',
+    timeZone: ZONA_HORARIA,
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
