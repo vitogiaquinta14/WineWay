@@ -13,6 +13,8 @@ import { api } from '@/services/api';
 import { useRuta } from '@/state/ruta-context';
 import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
 import { useRecurso } from '@/state/use-recurso';
+import { useAvisarError } from '@/state/use-avisar-error';
+import { avisarError } from '@/utils/avisar-error';
 import { ajustarFin, diasEntre, limiteRuta, sumarDias, validarFormularioRuta } from '@/utils/formulario-ruta';
 import { hoyMendoza } from '@/utils/validar-cuenta';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -57,6 +59,9 @@ export default function CrearRutaScreen() {
     error: errorFavoritas,
     recargar: recargarFavoritas,
   } = useRecurso<Bodega[]>(cargarFavoritas, []);
+  useAvisarError(errorFavoritas, 'No se pudieron cargar tus favoritas', () => void recargarFavoritas());
+  useAvisarError(errorBusqueda, 'No se pudo buscar la bodega', reintentarBusqueda);
+  useAvisarError(errorMasBusqueda, 'No se pudieron cargar más resultados', reintentarMasBusqueda);
   const [nombre, setNombre] = useState(existente?.nombre ?? '');
   const [fechaInicio, setFecha] = useState(existente?.fechaInicio ?? '');
   const [fechaFin, setFechaFin] = useState(existente ? sumarDias(existente.fechaInicio, existente.cantidadDias - 1) : '');
@@ -75,6 +80,7 @@ export default function CrearRutaScreen() {
   const [desde, setDesde] = useState('10:00');
   const [hasta, setHasta] = useState('18:00');
   const [finRechazado, setFinRechazado] = useState(false);
+  // Sólo el aviso de validación: los errores de la API salen en el cartel.
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const validar = (generacion: boolean) => {
@@ -116,7 +122,7 @@ export default function CrearRutaScreen() {
         router.replace({ pathname: '/ruta/[id]', params: { id: nueva.id } });
       }
     } catch (e) {
-      setError((e as Error).message);
+      avisarError(existente ? 'No se pudo recalcular la ruta' : 'No se pudo generar la ruta', (e as Error).message);
     } finally {
       setGuardando(false);
     }
@@ -190,13 +196,10 @@ export default function CrearRutaScreen() {
                 <AppText variant="heading">Bodegas imprescindibles</AppText>
                 <AppText variant="caption">Opcional · {imprescindibles.length} de 12 elegidas</AppText>
               </View>
+              {/* Los errores salen en el cartel. Si lo cerraste, estos botones vuelven a pedir. */}
               {errorFavoritas && (
-                <>
-                  <AppText color="malbec" accessibilityRole="alert">No se pudieron cargar tus favoritas.</AppText>
-                  <AppText>{errorFavoritas}</AppText>
-                  <Button title="Reintentar favoritas" variant="outline" disabled={cargandoFavoritas}
-                    onPress={() => void recargarFavoritas()} />
-                </>
+                <Button title="Reintentar favoritas" variant="outline" disabled={cargandoFavoritas}
+                  onPress={() => void recargarFavoritas()} />
               )}
               {fijas.length > 0 && <View style={styles.chips}>{fijas.map(chipImprescindible)}</View>}
               {fijas.length === 0 && !cargandoFavoritas && !errorFavoritas && (
@@ -204,7 +207,7 @@ export default function CrearRutaScreen() {
               )}
               <SearchField value={busqueda} onChangeText={setBusqueda} placeholder="Buscar otra bodega o zona" />
               {buscando && <AppText variant="caption">Buscando…</AppText>}
-              {errorBusqueda && <><AppText color="malbec">{errorBusqueda}</AppText><Button title="Reintentar" onPress={reintentarBusqueda} /></>}
+              {errorBusqueda && <Button title="Reintentar búsqueda" variant="outline" onPress={reintentarBusqueda} />}
               {encontradas.length > 0 && <View style={styles.chips}>{encontradas.map(chipImprescindible)}</View>}
               {busqueda.trim() && !buscando && !errorBusqueda && !hayMasBusqueda && encontradas.length === 0 && <AppText variant="caption">Sin resultados.</AppText>}
               {/* Hay más coincidencias que las cargadas: se avisa y se ofrece la página siguiente. */}
@@ -213,9 +216,7 @@ export default function CrearRutaScreen() {
                   <AppText variant="caption">Mostrando {resultadosBusqueda.length} de {totalBusqueda} resultados.</AppText>
                   {buscandoMas
                     ? <AppText variant="caption">Cargando más…</AppText>
-                    : errorMasBusqueda
-                      ? <><AppText color="malbec">{errorMasBusqueda}</AppText><Button title="Reintentar" onPress={reintentarMasBusqueda} /></>
-                      : <Button title="Ver más" onPress={verMasBusqueda} />}
+                    : <Button title="Ver más" onPress={errorMasBusqueda ? reintentarMasBusqueda : verMasBusqueda} />}
                 </>
               )}
             </View>

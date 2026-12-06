@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { api } from '@/services/api';
 import { ErrorAPI } from '@/services/api-core';
+import { avisarError } from '@/utils/avisar-error';
 import {
   validarCuenta,
   type ValoresCuenta,
@@ -19,7 +20,6 @@ export function useFormularioCuenta(
   const [tocados, setTocados] = useState<Partial<Record<CampoCuenta, boolean>>>({});
   const [intentado, setIntentado] = useState(false);
   const [remotos, setRemotos] = useState<ErroresCuenta>({});
-  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const secuencia = useRef({ email: 0, username: 0 });
   const locales = validarCuenta(valores, modo);
   const errores: ErroresCuenta = { ...remotos };
@@ -30,7 +30,6 @@ export function useFormularioCuenta(
     actual.current = { ...actual.current, [campo]: valor };
     setValores(actual.current);
     setRemotos((prev) => ({ ...prev, [campo]: undefined }));
-    setErrorGeneral(null);
   };
   const tocar = async (campo: CampoCuenta) => {
     setTocados((prev) => ({ ...prev, [campo]: true }));
@@ -54,7 +53,6 @@ export function useFormularioCuenta(
   };
   const validar = () => {
     setIntentado(true);
-    setErrorGeneral(null);
     const valido = Object.keys(validarCuenta(actual.current, modo)).length === 0;
     if (valido) {
       secuencia.current.email++;
@@ -66,11 +64,13 @@ export function useFormularioCuenta(
     secuencia.current.email++;
     secuencia.current.username++;
     setIntentado(true);
+    // Los errores de un campo quedan debajo del campo; el resto sale en el cartel.
     if (error instanceof ErrorAPI && Object.keys(error.campos).length) {
       setRemotos(error.campos);
     } else
-      setErrorGeneral(
-        error instanceof Error ? error.message : 'No se pudo guardar. Volvé a intentar.',
+      avisarError(
+        modo === 'registro' ? 'No se pudo crear la cuenta' : 'No se pudieron guardar tus datos',
+        error instanceof Error ? error.message : 'Volvé a intentar.',
       );
   };
   const reiniciar = (datos: ValoresCuenta) => {
@@ -79,10 +79,9 @@ export function useFormularioCuenta(
     setTocados({});
     setIntentado(false);
     setRemotos({});
-    setErrorGeneral(null);
     secuencia.current.email++;
     secuencia.current.username++;
   };
-  return { valores, errores, errorGeneral, cambiar, tocar, validar, reportar, reiniciar };
+  return { valores, errores, cambiar, tocar, validar, reportar, reiniciar };
 }
 export type FormularioCuenta = ReturnType<typeof useFormularioCuenta>;

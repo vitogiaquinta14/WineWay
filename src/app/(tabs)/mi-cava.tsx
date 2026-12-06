@@ -12,17 +12,19 @@ import { Spacing } from '@/constants/theme';
 import type { VinoGuardado } from '@/data/vinos';
 import { useCava } from '@/state/cava-context';
 import { useSesion } from '@/state/sesion-context';
+import { useAvisarError } from '@/state/use-avisar-error';
+import { avisarError } from '@/utils/avisar-error';
 import { normalizar } from '@/utils/texto';
 import { confirmar } from '@/utils/confirmar';
 export default function MiCavaScreen() {
   const { vinos, error, cargando, recargar, quitarVino, editarEntrada } = useCava();
   const { sesionIniciada } = useSesion();
+  useAvisarError(error, 'No se pudo cargar tu cava', () => void recargar());
   const [busqueda, setBusqueda] = useState('');
   const [editando, setEditando] = useState<VinoGuardado | null>(null);
   const [anada, setAnada] = useState('');
   const [rating, setRating] = useState(0);
   const [nota, setNota] = useState('');
-  const [fallo, setFallo] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const resultados = vinos.filter((v) =>
     normalizar([v.nombre, v.bodega, v.varietal, v.anio].join(' ')).includes(normalizar(busqueda)),
@@ -32,7 +34,6 @@ export default function MiCavaScreen() {
     setAnada(vino.anio ? String(vino.anio) : '');
     setRating(vino.rating ?? 0);
     setNota(vino.nota);
-    setFallo(null);
   };
   const guardar = async () => {
     if (!editando) return;
@@ -45,7 +46,7 @@ export default function MiCavaScreen() {
       });
       setEditando(null);
     } catch (e) {
-      setFallo((e as Error).message);
+      avisarError('No se pudieron guardar los cambios', (e as Error).message);
     } finally {
       setGuardando(false);
     }
@@ -64,8 +65,6 @@ export default function MiCavaScreen() {
           placeholder="Buscar vino, bodega o cepa"
         />
         {cargando && <AppText>Cargando cava…</AppText>}
-        {(error || fallo) && !editando && <AppText color="malbec">{error ?? fallo}</AppText>}
-        {error && <Button title="Reintentar" onPress={() => void recargar()} />}
       </View>
       <FlatList
         data={resultados}
@@ -84,7 +83,7 @@ export default function MiCavaScreen() {
                     try {
                       await quitarVino(item.id);
                     } catch (e) {
-                      setFallo((e as Error).message);
+                      avisarError('No se pudo quitar el vino', (e as Error).message);
                     }
                 })()
               }
@@ -114,7 +113,6 @@ export default function MiCavaScreen() {
             <StarRating value={rating} onChange={setRating} />
             <Button title="Omitir valoración" variant="outline" onPress={() => setRating(0)} />
             <TextField label="Nota privada (opcional)" value={nota} onChangeText={setNota} />
-            {fallo && <AppText color="malbec">{fallo}</AppText>}
             <Button
               title={guardando ? 'Guardando…' : 'Guardar cambios'}
               disabled={guardando}

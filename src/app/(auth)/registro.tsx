@@ -54,9 +54,6 @@ export default function RegistroScreen() {
         />
         <AuthHeader eyebrow="Registro" showTagline={false} />
         <AppText variant="caption">* Campos obligatorios</AppText>
-        {formulario.errorGeneral && (
-          <AppText color="error">{formulario.errorGeneral}</AppText>
-        )}
         <CamposCuenta
           formulario={formulario}
           modo="registro"

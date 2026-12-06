@@ -15,6 +15,7 @@ import { agruparDias, horaMendoza, rangoFechas, type Visita } from '@/data/rutas
 import { ErrorAPI } from '@/services/api-core';
 import { exportarCalendario } from '@/services/exportar-calendario';
 import { useRuta } from '@/state/ruta-context';
+import { avisarError } from '@/utils/avisar-error';
 import { confirmar } from '@/utils/confirmar';
 import { volver } from '@/utils/navegacion';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -33,7 +34,6 @@ export default function RutaScreen() {
   const { rutas, cargando, quitarVisita, eliminar } = useRuta();
   //encuentra la ruta especifica. Las saca de RutaContext.
   const ruta = rutas.find((r) => r.id === id);
-  const [fallo, setFallo] = useState<string | null>(null);
   const [exportando, setExportando] = useState(false);
   const [vista, setVista] = useState<'itinerario' | 'mapa'>('itinerario');
   // Fecha del día elegido; vacío muestra todos.
@@ -76,19 +76,18 @@ export default function RutaScreen() {
       await eliminar(ruta.id);
       volver('/mi-ruta');
     } catch (e) {
-      setFallo((e as Error).message);
+      avisarError('No se pudo eliminar la ruta', (e as Error).message);
     }
   };
   const quitar = async (v: Visita) => {
     if (!(await confirmar('Quitar visita', `¿Quitar ${v.nombreExperiencia}?`))) return;
-    setFallo(null);
     try {
       await quitarVisita(ruta.id, v.id);
     } catch (e) {
       if (e instanceof ErrorAPI && e.codigo === 'ULTIMA_VISITA') {
         if (await confirmar('Eliminar ruta', 'Es la última visita. ¿Querés eliminar también la ruta?'))
           await eliminarRuta();
-      } else setFallo((e as Error).message);
+      } else avisarError('No se pudo quitar la visita', (e as Error).message);
     }
   };
 
@@ -123,9 +122,8 @@ export default function RutaScreen() {
               if (exportando) return;
               //Bloqueante, si ya toque, no vuelve a exportar
               setExportando(true);
-              setFallo(null);
               void exportarCalendario(ruta)
-                .catch((error: unknown) => setFallo(error instanceof Error ? error.message : 'No pudimos abrir el calendario. Intentá nuevamente.'))
+                .catch((error: unknown) => avisarError('No se pudo abrir el calendario', error instanceof Error ? error.message : 'Intentá nuevamente.'))
                 .finally(() => setExportando(false));
             }}
           />
@@ -135,7 +133,6 @@ export default function RutaScreen() {
           </AppText>
         </View>
 
-        {fallo && <AppText color="malbec">{fallo}</AppText>}
         <SegmentedControl options={vistas} value={vista} onChange={setVista} />
         {dias.length > 1 && (
           <ScrollView

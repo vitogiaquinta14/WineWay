@@ -27,6 +27,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatPrecio, type Bodega, type Zona } from '@/data/bodegas';
 import { useCatalogo } from '@/state/catalogo-context';
 import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
+import { useAvisarError } from '@/state/use-avisar-error';
 import { normalizar } from '@/utils/texto';
 
 type Vista = 'lista' | 'mapa';
@@ -81,6 +82,8 @@ export default function ExplorarScreen() {
     },
     { limite: vista === 'mapa' ? MAXIMO_MAPA : POR_PAGINA, esperaMs: ESPERA_MS },
   );
+  useAvisarError(error, 'No se pudieron cargar las bodegas', recargar);
+  useAvisarError(errorMas, 'No se pudieron cargar más bodegas', reintentarMas);
   // Sugerencias mientras se escribe: también las busca la API (5 como máximo).
   const { bodegas: sugerencias } = useBodegasPaginadas(
     { busqueda },
@@ -138,12 +141,8 @@ export default function ExplorarScreen() {
             {total === 1 ? '1 bodega' : `${total} bodegas`}
           </AppText>
         )}
-        {error && (
-          <>
-            <AppText>{error}</AppText>
-            <Button title="Reintentar" onPress={() => void recargar()} />
-          </>
-        )}
+        {/* El error sale en el cartel. Si lo cerraste, este botón vuelve a pedir la lista. */}
+        {error && <Button title="Reintentar" variant="outline" onPress={() => void recargar()} />}
         <View style={styles.searchRow}>
           <View style={styles.searchField}>
             <SearchField
@@ -265,13 +264,11 @@ function PieLista({ cargandoMas, errorMas, hayMas, total, onReintentar }: PieLis
         </AppText>
       </View>
     );
+  // El error sale en el cartel. Si lo cerraste, el scroll queda frenado hasta tocar este botón.
   if (errorMas)
     return (
       <View style={styles.footer}>
-        <AppText variant="caption" color="textMuted">
-          No se pudieron cargar más bodegas.
-        </AppText>
-        <Button title="Reintentar" onPress={onReintentar} />
+        <Button title="Cargar más bodegas" variant="outline" onPress={onReintentar} />
       </View>
     );
   if (!hayMas && total > 0)

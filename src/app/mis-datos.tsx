@@ -83,7 +83,6 @@ export default function PerfilScreen() {
         {editando ? (
           <>
             <AppText variant="caption">* Campos obligatorios</AppText>
-            {formulario.errorGeneral && <AppText color="error">{formulario.errorGeneral}</AppText>}
             <CamposCuenta formulario={formulario} modo="perfil" disabled={guardando} />
             <Button
               title={guardando ? 'Guardando…' : 'Guardar cambios'}

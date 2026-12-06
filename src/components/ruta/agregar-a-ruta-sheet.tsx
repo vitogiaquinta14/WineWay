@@ -8,6 +8,7 @@ import { Colors, Radius, Spacing } from '@/constants/theme';
 import { formatPrecio, type Bodega } from '@/data/bodegas';
 import { diaCorto, fechaMendoza, horaMendoza, rangoFechas } from '@/data/rutas';
 import { useRuta } from '@/state/ruta-context';
+import { avisarError } from '@/utils/avisar-error';
 import { diasParaAgregar, horariosParaAgregar, visitaExistente } from '@/utils/agregar-a-ruta';
 
 type Props = {
@@ -30,7 +31,6 @@ export function AgregarARutaSheet({ bodega, onClose }: Props) {
   const [fecha, setFecha] = useState('');
   const [inicio, setInicio] = useState('');
   const [guardando, setGuardando] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [listo, setListo] = useState(false);
 
   const ruta = rutas.find((r) => r.id === rutaId);
@@ -52,12 +52,11 @@ export function AgregarARutaSheet({ bodega, onClose }: Props) {
   const agregar = async () => {
     if (!ruta || !experiencia || !inicio) return;
     setGuardando(true);
-    setError(null);
     try {
       await agregarVisita(ruta.id, { experienciaId: experiencia.id, inicio });
       setListo(true);
     } catch (e) {
-      setError((e as Error).message);
+      avisarError('No se pudo agregar la visita', (e as Error).message);
     } finally {
       setGuardando(false);
     }
@@ -182,7 +181,6 @@ export function AgregarARutaSheet({ bodega, onClose }: Props) {
                 </Paso>
               )}
 
-              {error && <AppText color="malbec">{error}</AppText>}
               <Button
                 title={guardando ? 'Agregando…' : 'Agregar a la ruta'}
                 disabled={!inicio || guardando}

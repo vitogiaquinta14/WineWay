@@ -11,6 +11,7 @@ import { api } from '@/services/api';
 import { ErrorAPI } from '@/services/api-core';
 import { useCava } from '@/state/cava-context';
 import { useSesion } from '@/state/sesion-context';
+import { avisarError } from '@/utils/avisar-error';
 import { router, useIsFocused } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
@@ -48,6 +49,7 @@ export default function EscanearScreen() {
   );
   const [codigo, setCodigo] = useState('');
   const [vino, setVino] = useState<VinoIdentificado | null>(null);
+  // Sólo el aviso «no encontramos el vino», que guía la carga manual: los errores salen en el cartel.
   const [error, setError] = useState<string | null>(null);
   const [rating, setRating] = useState(0);
   const [nota, setNota] = useState('');
@@ -104,10 +106,13 @@ export default function EscanearScreen() {
         setError(`No encontramos un vino para el código ${valor.trim()}. Podés cargarlo en tu cava.`);
         setFase('manual');
       } else if (e instanceof ErrorAPI && e.codigo === 'BUSQUEDA_EXTERNA_NO_DISPONIBLE') {
-        setError(e.message);
+        avisarError('No se pudo buscar el vino', e.message);
         setFase('manual');
       } else {
-        setError(e instanceof Error ? e.message : 'No pudimos completar la búsqueda.');
+        avisarError(
+          'No se pudo identificar el código',
+          e instanceof Error ? e.message : 'No pudimos completar la búsqueda.',
+        );
         setFase('rechazado');
       }
     } finally {
@@ -155,7 +160,7 @@ export default function EscanearScreen() {
       reiniciar();
       router.navigate('/mi-cava');
     } catch (e) {
-      setError((e as Error).message);
+      avisarError('No se pudo guardar el vino', (e as Error).message);
     } finally {
       setGuardando(false);
     }

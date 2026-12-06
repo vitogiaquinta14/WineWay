@@ -2,12 +2,12 @@ import { router, useIsFocused } from 'expo-router';
 import { useCallback } from 'react';
 import { FlatList, View } from 'react-native';
 import { AppText } from '@/components/ui/app-text';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { api } from '@/services/api';
+import { useAvisarError } from '@/state/use-avisar-error';
 import { useRecurso } from '@/state/use-recurso';
 import { volver } from '@/utils/navegacion';
 
@@ -21,12 +21,12 @@ export default function MisResenasScreen() {
   const enfocada = useIsFocused();
   const cargar = useCallback(() => enfocada ? api<Resena[]>('/mis-resenas') : Promise.resolve([]), [enfocada]);
   const { datos, cargando, error, recargar } = useRecurso<Resena[]>(cargar, []);
+  useAvisarError(error, 'No se pudieron cargar tus reseñas', () => void recargar());
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={{ gap: Spacing.sm, paddingVertical: Spacing.lg }}>
         <IconButton icon="back" accessibilityLabel="Volver a Mi perfil" onPress={() => volver('/perfil')} />
         <AppText variant="title">Mis reseñas</AppText>
-        {error && <><AppText color="malbec">{error}</AppText><Button title="Reintentar" onPress={() => void recargar()} /></>}
       </View>
       <FlatList
         data={datos}

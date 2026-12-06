@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import type { Bodega } from '@/data/bodegas';
 import { api } from '@/services/api';
+import { useAvisarError } from '@/state/use-avisar-error';
 import { useRecurso } from '@/state/use-recurso';
 import { volver } from '@/utils/navegacion';
 
@@ -20,6 +21,7 @@ export default function FavoritosScreen() {
     [enfocada],
   );
   const { datos, error, cargando, recargar } = useRecurso<Bodega[]>(cargar, []);
+  useAvisarError(error, 'No se pudieron cargar tus favoritos', () => void recargar());
 
   return (
     <Screen padded={false} edges={['top', 'bottom']}>
@@ -27,13 +29,6 @@ export default function FavoritosScreen() {
         <IconButton icon="back" accessibilityLabel="Volver a Mi perfil" onPress={() => volver('/perfil')} />
         <AppText variant="title">Mis favoritos</AppText>
         <AppText variant="caption">Bodegas que guardaste para tenerlas a mano.</AppText>
-        {error && (
-          <>
-            <AppText color="malbec" accessibilityRole="alert">No se pudieron cargar tus favoritos.</AppText>
-            <AppText>{error}</AppText>
-            <Button title="Reintentar" variant="outline" disabled={cargando} onPress={() => void recargar()} />
-          </>
-        )}
       </View>
       <FlatList
         data={datos}

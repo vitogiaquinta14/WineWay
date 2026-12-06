@@ -25,6 +25,8 @@ export function useRecurso<T>(cargar: () => Promise<T>, inicial: T) {
   }, [cargar]);
   const recargar = useCallback(async () => {
     setCargando(true);
+    // Se limpia antes de reintentar: si vuelve a fallar con el mismo mensaje, el cartel sale de nuevo.
+    setError(null);
     try {
       setDatos(await cargar());
       setError(null);

@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { Fonts, Spacing } from '@/constants/theme';
 import { useSesion } from '@/state/sesion-context';
+import { avisarError } from '@/utils/avisar-error';
 import { volver } from '@/utils/navegacion';
 
 export default function LoginScreen() {
@@ -17,6 +18,7 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   //LoginScreen llama a useSesion(), recibe un objeto y de ese objeto extrae la función iniciarSesion.
   const { iniciarSesion } = useSesion();
+  // Sólo el aviso de campos vacíos: los errores de la API salen en el cartel.
   const [error, setError] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   
@@ -30,7 +32,7 @@ export default function LoginScreen() {
     try {
       await iniciarSesion(identificador, password);
     } catch (e) {
-      setError((e as Error).message);
+      avisarError('No se pudo iniciar sesión', (e as Error).message);
     } finally {
       setEnviando(false);
     }

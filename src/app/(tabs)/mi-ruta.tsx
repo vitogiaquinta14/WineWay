@@ -9,10 +9,12 @@ import { Screen } from '@/components/ui/screen';
 import { Spacing } from '@/constants/theme';
 import { rangoFechas } from '@/data/rutas';
 import { useRuta } from '@/state/ruta-context';
+import { useAvisarError } from '@/state/use-avisar-error';
 import { useSesion } from '@/state/sesion-context';
 export default function MiRutaScreen() {
   const { rutas, cargando, error, recargar } = useRuta();
   const { sesionIniciada } = useSesion();
+  useAvisarError(error, 'No se pudieron cargar tus rutas', () => void recargar());
   return (
     <Screen scroll>
       <View style={{ gap: Spacing.lg, paddingVertical: Spacing.lg }}>
@@ -23,12 +25,6 @@ export default function MiRutaScreen() {
           <Button title="Crear una ruta" onPress={() => router.push('/crear-ruta')} />
         )}
         {cargando && <AppText>Cargando rutas…</AppText>}
-        {error && (
-          <>
-            <AppText color="malbec">{error}</AppText>
-            <Button title="Reintentar" onPress={() => void recargar()} />
-          </>
-        )}
         {sesionIniciada && !cargando && !error && rutas.length === 0 && (
           <EmptyState
             icon="route"

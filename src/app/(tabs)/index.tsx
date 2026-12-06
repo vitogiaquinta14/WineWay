@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Spacing } from '@/constants/theme';
 import { rangoFechas } from '@/data/rutas';
 import { useBodegasPaginadas } from '@/state/use-bodegas-paginadas';
+import { useAvisarError } from '@/state/use-avisar-error';
 import { useRuta } from '@/state/ruta-context';
 import { AppText } from '@/components/ui/app-text';
 
@@ -28,6 +29,7 @@ export default function HomeScreen() {
     cargando,
     recargar,
   } = useBodegasPaginadas({ recomendada: true }, { limite: 10 });
+  useAvisarError(error, 'No se pudieron cargar las bodegas recomendadas', recargar);
   const { rutas } = useRuta();
   const siguiente = rutas
     .filter((r) => r.estado === 'VIGENTE')
@@ -54,12 +56,8 @@ export default function HomeScreen() {
 
       <View style={styles.sections}>
         {cargando && <AppText>Cargando catálogo…</AppText>}
-        {error && (
-          <>
-            <AppText>{error}</AppText>
-            <Button title="Reintentar" onPress={() => void recargar()} />
-          </>
-        )}
+        {/* El error sale en el cartel. Si lo cerraste, este botón vuelve a pedir las recomendadas. */}
+        {error && <Button title="Reintentar" variant="outline" onPress={() => void recargar()} />}
         {proximoViaje && (
           <View style={styles.section}>
             <SectionHeader title="Próximo viaje" />
