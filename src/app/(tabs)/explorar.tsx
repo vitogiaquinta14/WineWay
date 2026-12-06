@@ -211,6 +211,7 @@ export default function ExplorarScreen() {
           renderItem={({ item }) => (
             <BodegaCard
               bodega={item}
+              //al tocar la tarjeta abre la pantalla app/bodega/[id].tsx con el id de esta bodega. No llama a la API: eso lo hace la pantalla de detalle
               onPress={() => router.push({ pathname: '/bodega/[id]', params: { id: item.id } })}
             />
           )}

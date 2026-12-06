@@ -1,28 +1,28 @@
+import { useRecurso } from '@/state/use-recurso';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useRef, useState } from 'react';
-import { useRecurso } from '@/state/use-recurso';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { BodegaHero } from '@/components/bodega/bodega-hero';
 import { ExperienciaCard } from '@/components/bodega/experiencia-card';
 import { VinoCard } from '@/components/bodega/vino-card';
+import { AgregarARutaSheet } from '@/components/ruta/agregar-a-ruta-sheet';
 import { AppText } from '@/components/ui/app-text';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Icon } from '@/components/ui/icon';
+import { IconButton } from '@/components/ui/icon-button';
 import { Screen } from '@/components/ui/screen';
 import { SectionHeader } from '@/components/ui/section-header';
+import { StarRating } from '@/components/ui/star-rating';
+import { TextField } from '@/components/ui/text-field';
 import { Spacing } from '@/constants/theme';
 import type { Bodega } from '@/data/bodegas';
-import { useSesion } from '@/state/sesion-context';
 import { api } from '@/services/api';
-import { TextField } from '@/components/ui/text-field';
-import { StarRating } from '@/components/ui/star-rating';
-import { AgregarARutaSheet } from '@/components/ruta/agregar-a-ruta-sheet';
 import { useRuta } from '@/state/ruta-context';
+import { useSesion } from '@/state/sesion-context';
 import { confirmar } from '@/utils/confirmar';
 
 function volver() {
@@ -56,6 +56,7 @@ function DetalleBodega({ id }: { id: string }) {
   };
   const leerDetalle = useCallback(async () => {
     const [detalle, resenas, favoritos] = await Promise.all([
+      //aca consulta (GET) a la API para traer el detalle de la bodega, las reseñas y los favoritos del usuario
       api<Bodega>(`/bodegas/${id}`),
       api<Resena[]>(`/bodegas/${id}/resenas`),
       sesionIniciada ? api<Bodega[]>('/favoritos') : Promise.resolve([]),
