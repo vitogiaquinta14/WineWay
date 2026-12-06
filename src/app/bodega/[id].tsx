@@ -55,30 +55,39 @@ function DetalleBodega({ id }: { id: string }) {
     usuario: { username: string; apodo: string | null };
   };
   const leerDetalle = useCallback(async () => {
-    const [detalle, resenas, favoritos] = await Promise.all([
-      //aca consulta (GET) a la API para traer el detalle de la bodega, las reseñas y los favoritos del usuario
+    const [detalle, resenas] = await Promise.all([
       api<Bodega>(`/bodegas/${id}`),
       api<Resena[]>(`/bodegas/${id}/resenas`),
-      sesionIniciada ? api<Bodega[]>('/favoritos') : Promise.resolve([]),
     ]);
-    return { detalle, resenas, favorita: favoritos.some((f) => f.id === id) };
+    return { detalle, resenas };
+  }, [id]);
+  const leerFavorita = useCallback(async () => {
+    if (!sesionIniciada) return false;
+    const favoritas = await api<Bodega[]>('/favoritos');
+    return favoritas.some((bodega) => bodega.id === id);
   }, [id, sesionIniciada]);
+  const {
+    datos: favoritaRemota,
+    error: errorFavorita,
+    cargando: cargandoFavorita,
+    recargar: recargarFavorita,
+  } = useRecurso<boolean | null>(leerFavorita, null);
   const {
     datos,
     cargando,
     error: errorCarga,
     recargar: cargar,
-  } = useRecurso<{ detalle: Bodega | null; resenas: Resena[]; favorita: boolean }>(leerDetalle, {
+  } = useRecurso<{ detalle: Bodega | null; resenas: Resena[] }>(leerDetalle, {
     detalle: null,
     resenas: [],
-    favorita: false,
   });
   const bodega = datos.detalle;
   const { resenas } = datos;
   // Actualización optimista: el corazón muestra lo que se tocó sin esperar a la API.
   // null = todavía no se tocó, se muestra lo que dijo el servidor.
   const [favoritaLocal, setFavoritaLocal] = useState<boolean | null>(null);
-  const favorita = favoritaLocal ?? datos.favorita;
+  const favorita = favoritaLocal ?? favoritaRemota;
+  const [falloAlCambiarFavorita, setFalloAlCambiarFavorita] = useState<string | null>(null);
   const propia = resenas.find((r) => r.usuario.username === usuario?.username);
   const [valoracionEditada, setValoracion] = useState<number | null>(null);
   const [comentarioEditado, setComentario] = useState<string | null>(null);
@@ -106,18 +115,20 @@ function DetalleBodega({ id }: { id: string }) {
   // en el próximo render, y dos toques rápidos llegan antes.
   const guardandoFavorita = useRef(false);
   const alternarFavorita = async () => {
-    if (guardandoFavorita.current) return;
+    if (guardandoFavorita.current || favorita === null) return;
     guardandoFavorita.current = true;
     const nueva = !favorita;
     setFavoritaLocal(nueva); // optimista: el corazón cambia ya
-    setError(null);
+    setFalloAlCambiarFavorita(null);
     try {
       await api(`/favoritos/${id}`, { method: nueva ? 'PUT' : 'DELETE' });
     } catch (e) {
-      setFavoritaLocal(!nueva); // la API no lo guardó: vuelve a como estaba
-      setError((e as Error).message);
+      setFavoritaLocal(favorita); // vuelve al último estado confirmado
+      const accion = nueva ? 'agregara a' : 'quitara de';
+      setFalloAlCambiarFavorita(`No pudimos confirmar que la bodega se ${accion} favoritos. ${(e as Error).message}`);
+    } finally {
+      guardandoFavorita.current = false;
     }
-    guardandoFavorita.current = false;
   };
 
   if (!bodega) {
@@ -125,9 +136,10 @@ function DetalleBodega({ id }: { id: string }) {
       <Screen>
         <EmptyState
           icon="winery"
-          title={cargando ? 'Cargando bodega…' : 'Bodega no encontrada'}
-          description={error ?? 'Puede que ya no esté disponible.'}
+          title={cargando ? 'Cargando bodega…' : 'No se pudo cargar la ficha'}
+          description={error ?? undefined}
         />
+        {errorCarga && <Button title="Reintentar" variant="outline" disabled={cargando} onPress={() => void cargar()} />}
         <IconButton icon="back" accessibilityLabel="Volver" onPress={volver} />
       </Screen>
     );
@@ -139,7 +151,8 @@ function DetalleBodega({ id }: { id: string }) {
 
       <BodegaHero
         bodega={bodega}
-        favorita={favorita}
+        favorita={favorita === true}
+        favoritaDeshabilitada={sesionIniciada && favorita === null}
         onBack={volver}
         onToggleFavorita={() =>
           sesionIniciada ? void alternarFavorita() : router.push('/login')
@@ -147,6 +160,15 @@ function DetalleBodega({ id }: { id: string }) {
       />
 
       <View style={styles.sections}>
+        {errorFavorita && (
+          <View style={styles.section}>
+            <AppText color="malbec" accessibilityRole="alert">No se pudo cargar el estado de favorito.</AppText>
+            <AppText>{errorFavorita}</AppText>
+            <Button title="Reintentar favorito" variant="outline" disabled={cargandoFavorita}
+              onPress={() => void recargarFavorita()} />
+          </View>
+        )}
+        {falloAlCambiarFavorita && <AppText color="malbec" accessibilityRole="alert">{falloAlCambiarFavorita}</AppText>}
         {error && <AppText color="malbec">{error}</AppText>}
         {!bodega.activa && <AppText color="malbec">Esta bodega está inactiva.</AppText>}
         <AppText variant="caption">

@@ -22,10 +22,9 @@ export function crearCliente(config: {
     if (!config.baseUrl)
       throw new Error('Configurá EXPO_PUBLIC_API_URL con la dirección del backend.');
     const token = opciones.sinSesion ? null : config.getToken();
-    //- : Response: indica a TypeScript que guardará una respuesta HTTP de fetch
     let respuesta: Response;
-    // AbortController permite cancelar el fetch: si el servidor no contesta a tiempo,
-    // el temporizador llama a abort() y fetch se rechaza en vez de quedar colgado.
+    let texto: string;
+    // El límite abarca tanto la espera inicial como la descarga del cuerpo.
     const control = new AbortController();
     const temporizador = setTimeout(() => control.abort(), config.timeoutMs ?? TIMEOUT_MS);
     try {
@@ -41,20 +40,20 @@ export function crearCliente(config: {
         body: opciones.body === undefined ? undefined : JSON.stringify(opciones.body),
         signal: control.signal,
       });
+      if (respuesta.status === 204) return undefined as T;
+      texto = await respuesta.text();
     } catch {
       throw new Error(
         control.signal.aborted
           ? 'El servidor tardó demasiado en responder. Probá de nuevo en un momento.'
-          : 'No se pudo conectar con WineWay. Revisá la conexión y la dirección del servidor.',
+          : 'Se interrumpió la comunicación con WineWay. Revisá tu conexión a internet y volvé a intentar.',
       );
     } finally {
       clearTimeout(temporizador);
     }
-    if (respuesta.status === 204) return undefined as T;
     // Se lee el cuerpo como texto y se intenta convertir a JSON: si el servidor (o un proxy
     // delante) devuelve HTML o texto plano, respuesta.json() explotaría con un SyntaxError
     // incomprensible para la persona usuaria.
-    const texto = await respuesta.text();
     let datos;
     try {
       datos = texto ? JSON.parse(texto) : undefined;

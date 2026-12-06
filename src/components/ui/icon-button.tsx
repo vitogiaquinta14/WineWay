@@ -7,6 +7,7 @@ type IconButtonProps = {
   icon: IconName;
   accessibilityLabel: string;
   onPress: () => void;
+  disabled?: boolean;
   /** 'overlay' es para usar sobre fotos (fondo oscuro translúcido). */
   variant?: 'overlay' | 'plain';
   color?: ColorName;
@@ -16,6 +17,7 @@ export function IconButton({
   icon,
   accessibilityLabel,
   onPress,
+  disabled,
   variant = 'plain',
   color,
 }: IconButtonProps) {
@@ -24,8 +26,14 @@ export function IconButton({
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       hitSlop={8}
+      disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, styles[variant], pressed && styles.pressed]}>
+      style={({ pressed }) => [
+        styles.button,
+        styles[variant],
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+      ]}>
       <Icon
         name={icon}
         size={18}
@@ -51,5 +59,8 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.8,
+  },
+  disabled: {
+    opacity: 0.5,
   },
 });

@@ -27,7 +27,13 @@ export default function FavoritosScreen() {
         <IconButton icon="back" accessibilityLabel="Volver a Mi perfil" onPress={() => volver('/perfil')} />
         <AppText variant="title">Mis favoritos</AppText>
         <AppText variant="caption">Bodegas que guardaste para tenerlas a mano.</AppText>
-        {error && <><AppText color="malbec">{error}</AppText><Button title="Reintentar" variant="outline" onPress={() => void recargar()} /></>}
+        {error && (
+          <>
+            <AppText color="malbec" accessibilityRole="alert">No se pudieron cargar tus favoritos.</AppText>
+            <AppText>{error}</AppText>
+            <Button title="Reintentar" variant="outline" disabled={cargando} onPress={() => void recargar()} />
+          </>
+        )}
       </View>
       <FlatList
         data={datos}

@@ -85,6 +85,38 @@ test('cliente corta con timeout si el servidor no responde', async () => {
   await assert.rejects(cliente('/bodegas'), { message: /tardó demasiado/ });
   assert.equal(senal?.aborted, true);
 });
+test('cliente explica una desconexión durante la descarga de favoritos', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  const cliente = crearCliente({
+    baseUrl: 'http://api.test/api',
+    getToken: () => 'sesion',
+    fetcher: async () => new Response(new ReadableStream({
+      start: (stream) => stream.error(new TypeError('terminated')),
+    })),
+  });
+  await assert.rejects(cliente('/favoritos'), { message: /Revisá tu conexión a internet/ });
+});
+test('cliente aplica el límite de espera también al cuerpo de la respuesta', async () => {
+  const { crearCliente } = await import(
+    new URL('../src/services/api-core.ts', import.meta.url).href
+  );
+  const cliente = crearCliente({
+    baseUrl: 'http://api.test/api',
+    getToken: () => 'sesion',
+    timeoutMs: 20,
+    fetcher: async (_url: string, options: RequestInit) => new Response(new ReadableStream({
+      start: (stream) => {
+        options.signal?.addEventListener('abort', () => stream.error(options.signal?.reason));
+        setTimeout(() => {
+          if (!options.signal?.aborted) stream.close();
+        }, 100);
+      },
+    })),
+  });
+  await assert.rejects(cliente('/favoritos'), { message: /tardó demasiado/ });
+});
 test('cliente explica el error cuando la respuesta no es JSON', async () => {
   const { crearCliente } = await import(
     new URL('../src/services/api-core.ts', import.meta.url).href

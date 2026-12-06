@@ -51,7 +51,12 @@ export default function CrearRutaScreen() {
     [existente],
   );
   
-  const { datos: favoritas, cargando: cargandoFavoritas } = useRecurso<Bodega[]>(cargarFavoritas, []);
+  const {
+    datos: favoritas,
+    cargando: cargandoFavoritas,
+    error: errorFavoritas,
+    recargar: recargarFavoritas,
+  } = useRecurso<Bodega[]>(cargarFavoritas, []);
   const [nombre, setNombre] = useState(existente?.nombre ?? '');
   const [fechaInicio, setFecha] = useState(existente?.fechaInicio ?? '');
   const [fechaFin, setFechaFin] = useState(existente ? sumarDias(existente.fechaInicio, existente.cantidadDias - 1) : '');
@@ -185,9 +190,18 @@ export default function CrearRutaScreen() {
                 <AppText variant="heading">Bodegas imprescindibles</AppText>
                 <AppText variant="caption">Opcional · {imprescindibles.length} de 12 elegidas</AppText>
               </View>
-              {fijas.length > 0
-                ? <View style={styles.chips}>{fijas.map(chipImprescindible)}</View>
-                : !cargandoFavoritas && <AppText variant="caption">Todavía no tenés favoritas. Buscá una bodega.</AppText>}
+              {errorFavoritas && (
+                <>
+                  <AppText color="malbec" accessibilityRole="alert">No se pudieron cargar tus favoritas.</AppText>
+                  <AppText>{errorFavoritas}</AppText>
+                  <Button title="Reintentar favoritas" variant="outline" disabled={cargandoFavoritas}
+                    onPress={() => void recargarFavoritas()} />
+                </>
+              )}
+              {fijas.length > 0 && <View style={styles.chips}>{fijas.map(chipImprescindible)}</View>}
+              {fijas.length === 0 && !cargandoFavoritas && !errorFavoritas && (
+                <AppText variant="caption">Todavía no tenés favoritas. Buscá una bodega.</AppText>
+              )}
               <SearchField value={busqueda} onChangeText={setBusqueda} placeholder="Buscar otra bodega o zona" />
               {buscando && <AppText variant="caption">Buscando…</AppText>}
               {errorBusqueda && <><AppText color="malbec">{errorBusqueda}</AppText><Button title="Reintentar" onPress={reintentarBusqueda} /></>}

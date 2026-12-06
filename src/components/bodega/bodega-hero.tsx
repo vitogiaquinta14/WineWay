@@ -11,13 +11,15 @@ import type { Bodega } from '@/data/bodegas';
 type BodegaHeroProps = {
   bodega: Bodega;
   favorita: boolean;
+  favoritaDeshabilitada: boolean;
   onBack: () => void;
   onToggleFavorita: () => void;
 };
 
 /** Portada del detalle: foto, botones de volver y favorito, nombre y ubicación. */
-export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: BodegaHeroProps) {
+export function BodegaHero({ bodega, favorita, favoritaDeshabilitada, onBack, onToggleFavorita }: BodegaHeroProps) {
   const insets = useSafeAreaInsets();
+  const accionFavorita = favorita ? 'Quitar de favoritos' : 'Agregar a favoritos';
 
   return (
     // Botones arriba y nombre abajo van en el flujo: un nombre largo agranda el hero
@@ -36,7 +38,8 @@ export function BodegaHero({ bodega, favorita, onBack, onToggleFavorita }: Bodeg
           icon={favorita ? 'heartFill' : 'heart'}
           variant="overlay"
           color={favorita ? 'terracota' : 'textOnPrimary'}
-          accessibilityLabel={favorita ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+          accessibilityLabel={favoritaDeshabilitada ? 'Estado de favorito no disponible' : accionFavorita}
+          disabled={favoritaDeshabilitada}
           onPress={onToggleFavorita}
         />
       </View>
