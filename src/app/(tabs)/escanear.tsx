@@ -11,7 +11,7 @@ import { api } from '@/services/api';
 import { ErrorAPI } from '@/services/api-core';
 import { useCava } from '@/state/cava-context';
 import { useSesion } from '@/state/sesion-context';
-import { Link, router, useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useRef, useState } from 'react';
 import { View } from 'react-native';
 
@@ -29,8 +29,8 @@ type ResultadoEscaneo =
       };
     }
   | {
-      origen: 'OPEN_FOOD_FACTS' | 'SEPA';
-      vino: { codigoBarras: string; nombre?: string; bodegaNombre?: string; tipo?: string };
+      origen: 'SEPA' | 'JUMBO' | 'BORRACHINES';
+      vino: { codigoBarras: string; nombre?: string; bodegaNombre?: string; cepasTexto?: string; tipo?: string };
     };
 
 export default function EscanearScreen() {
@@ -43,7 +43,9 @@ export default function EscanearScreen() {
   // 
   const bloqueado = useRef(false);
   //estados, llaman a useState para guardar el estado de la pantalla. CUando algo cambia, React vuelve a renderizar la pantalla con los nuevos valores de estado.
-  const [fase, setFase] = useState<'camara' | 'procesando' | 'resultado' | 'manual'>('camara');
+  const [fase, setFase] = useState<'camara' | 'procesando' | 'resultado' | 'rechazado' | 'manual'>(
+    'camara',
+  );
   const [codigo, setCodigo] = useState('');
   const [vino, setVino] = useState<VinoIdentificado | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +58,8 @@ export default function EscanearScreen() {
   const [tipo, setTipo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [precio, setPrecio] = useState('');
-  const [fuenteExterna, setFuenteExterna] = useState<{ nombre: string; url: `https://${string}` } | null>(null);
+  const [encontradoAfuera, setEncontradoAfuera] = useState(false);
   const [guardando, setGuardando] = useState(false);
-
   const buscar = async (valor: string) => {
     if (bloqueado.current || !valor.trim()) return;
     //solo una consulta a la vez: si ya hay una en curso, no hace nada. Esto evita que el usuario haga varias consultas seguidas y se sobrecargue el servidor.
@@ -67,7 +68,9 @@ export default function EscanearScreen() {
     setFase('procesando');
     setError(null);
     try {
-      const resultado = await api<ResultadoEscaneo>(`/vinos/escaneo/${encodeURIComponent(valor.trim())}`);
+      const resultado = await api<ResultadoEscaneo>(
+        `/vinos/escaneo/${encodeURIComponent(valor.trim())}`,
+      );
       switch (resultado.origen) {
         case 'CATALOGO':
           setVino(identificarVino(resultado.vino));
@@ -85,16 +88,14 @@ export default function EscanearScreen() {
           });
           setFase('resultado');
           break;
-        case 'OPEN_FOOD_FACTS':
         case 'SEPA':
+        case 'JUMBO':
+        case 'BORRACHINES':
           setNombre(resultado.vino.nombre ?? '');
           setBodega(resultado.vino.bodegaNombre ?? '');
+          setCepas(resultado.vino.cepasTexto ?? '');
           setTipo(resultado.vino.tipo ?? '');
-          setFuenteExterna(
-            resultado.origen === 'OPEN_FOOD_FACTS'
-              ? { nombre: 'Open Food Facts', url: `https://world.openfoodfacts.org/product/${resultado.vino.codigoBarras}` }
-              : { nombre: 'SEPA', url: 'https://www.argentina.gob.ar/economia/industria-y-comercio/defensadelconsumidor/precios-sepa' },
-          );
+          setEncontradoAfuera(true);
           setFase('manual');
           break;
       }
@@ -106,8 +107,8 @@ export default function EscanearScreen() {
         setError(e.message);
         setFase('manual');
       } else {
-        setError((e as Error).message);
-        setFase('camara');
+        setError(e instanceof Error ? e.message : 'No pudimos completar la búsqueda.');
+        setFase('rechazado');
       }
     } finally {
       bloqueado.current = false;
@@ -128,7 +129,7 @@ export default function EscanearScreen() {
     setTipo('');
     setDescripcion('');
     setPrecio('');
-    setFuenteExterna(null);
+    setEncontradoAfuera(false);
   };
   const guardar = async (manual: boolean) => {
     setGuardando(true);
@@ -200,6 +201,9 @@ export default function EscanearScreen() {
             />
           </>
         )}
+        {fase === 'rechazado' && (
+          <Button title="Volver a escanear" variant="outline" onPress={reiniciar} />
+        )}
         {(fase === 'resultado' || fase === 'manual') && (
           <>
             <Button title="Volver a escanear" variant="outline" onPress={reiniciar} />
@@ -225,12 +229,12 @@ export default function EscanearScreen() {
         )}
         {fase === 'manual' && (
           <>
-            <AppText variant="heading">Vino privado fuera del catálogo</AppText>
-            {fuenteExterna && (
+            <AppText variant="heading">
+              {encontradoAfuera ? 'Encontramos este vino' : 'Vino privado fuera del catálogo'}
+            </AppText>
+            {encontradoAfuera && (
               <AppText variant="caption">
-                Revisá los datos de{' '}
-                <Link href={fuenteExterna.url}>{fuenteExterna.nombre}</Link>{' '}
-                y completá lo que falte.
+                Si querés, completá lo que falta y guardalo en tu cava.
               </AppText>
             )}
             <TextField label="Nombre (obligatorio)" value={nombre} onChangeText={setNombre} />

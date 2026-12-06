@@ -66,7 +66,7 @@ export function CameraViewfinder({
           onBarcodeScanned={onBarcodeScanned}
           barcodeScannerSettings={{
             //es la lista de formatos que acepta la cámara. Se usan los más comunes en etiquetas de vino.
-            barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'],
+            barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128', 'qr'],
           }}
         />
       )}
